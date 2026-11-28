@@ -156,6 +156,14 @@ async function initializeDatabase() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
 
+      CREATE TABLE IF NOT EXISTS achievements (
+        id SERIAL PRIMARY KEY,
+        user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        achievement_key VARCHAR(50) NOT NULL,
+        earned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (user_id, achievement_key)
+      );
+
       CREATE TABLE IF NOT EXISTS posts (
         id SERIAL PRIMARY KEY,
         user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -287,6 +295,76 @@ const requireAuthenticatedUser = async (req, res, next) => {
     res.status(500).json({ message: 'Unable to verify your session.' });
   }
 };
+
+// Achievement catalog mainbase. Badge metadata can be further expanded w/o changing the database table
+const achievementCatalog = {
+  account_created: { name: 'Wellness Starter', description: 'Created your account.', icon: '🌱' },
+  profile_visited: { name: 'Getting to Know You', description: 'Opened your profile page.', icon: '👤' },
+  community_visited: { name: 'Community Member', description: 'Opened the community tab.', icon: '🤝' },
+  first_goal: { name: 'Goal Setter', description: 'Saved your first wellness goal.', icon: '🎯' },
+  first_meal: { name: 'Nutrition Logger', description: 'Logged your first meal.', icon: '🥗' },
+  first_post: { name: 'Conversation Starter', description: 'Shared your first community post.', icon: '💬' },
+  daily_visit: { name: 'Daily Visitor', description: 'Visited WellnessFlow today.', icon: '📅' },
+};
+
+const unlockAchievement = async (userId, achievementKey) => {
+  if (!achievementCatalog[achievementKey]) return null;
+
+  const result = await pool.query(
+    `INSERT INTO achievements (user_id, achievement_key)
+     VALUES ($1, $2)
+     ON CONFLICT (user_id, achievement_key) DO NOTHING
+     RETURNING achievement_key, earned_at`,
+    [userId, achievementKey]
+  );
+
+  if (result.rows.length === 0) return null;
+  return { ...achievementCatalog[achievementKey], key: achievementKey, earned_at: result.rows[0].earned_at };
+};
+
+app.get('/api/achievements', requireAuthenticatedUser, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT achievement_key, earned_at
+       FROM achievements
+       WHERE user_id = $1
+       ORDER BY earned_at DESC`,
+      [req.authenticatedUser.id]
+    );
+
+    const earnedKeys = new Set(result.rows.map((achievement) => achievement.achievement_key));
+    const achievements = Object.entries(achievementCatalog).map(([key, badge]) => ({
+      ...badge,
+      key,
+      earned: earnedKeys.has(key),
+      earned_at: result.rows.find((achievement) => achievement.achievement_key === key)?.earned_at || null,
+    }));
+
+    res.json({ achievements, earnedCount: earnedKeys.size });
+  } catch (error) {
+    console.error('Unable to load achievements:', error.message);
+    res.status(500).json({ message: 'Unable to load achievements.' });
+  }
+});
+
+app.post('/api/achievements/unlock', requireAuthenticatedUser, async (req, res) => {
+  const achievementKey = typeof req.body.key === 'string' ? req.body.key.trim() : '';
+
+  if (!achievementCatalog[achievementKey]) {
+    return res.status(400).json({ message: 'That achievement is not available.' });
+  }
+
+  try {
+    const newlyEarned = await unlockAchievement(req.authenticatedUser.id, achievementKey);
+    res.json({
+      message: newlyEarned ? 'Achievement unlocked!' : 'Achievement already earned.',
+      achievement: newlyEarned,
+    });
+  } catch (error) {
+    console.error('Unable to unlock achievement:', error.message);
+    res.status(500).json({ message: 'Unable to unlock achievement.' });
+  }
+});
 
 app.get('/api/health', async (req, res) => {
   try {
@@ -556,6 +634,7 @@ app.post('/api/posts', requireAuthenticatedUser, (req, res, next) => {
     );
     await client.query('COMMIT');
     transactionStarted = false;
+    await unlockAchievement(userId, 'first_post');
 
     res.status(201).json({
       message: 'Post created successfully.',
@@ -681,6 +760,8 @@ app.post('/api/users', async (req, res) => {
     );
 
     await createUserSession(result.rows[0].id, res);
+    await unlockAchievement(result.rows[0].id, 'account_created');
+    await unlockAchievement(result.rows[0].id, 'daily_visit');
     res.status(201).json({ message: 'User created successfully.', user: result.rows[0] });
   } catch (error) {
     res.status(500).json({ message: 'Failed to create user.', error: error.message });
@@ -705,6 +786,7 @@ app.post('/api/login', async (req, res) => {
     }
 
     await createUserSession(result.rows[0].id, res);
+    await unlockAchievement(result.rows[0].id, 'daily_visit');
     res.json({ message: 'Login successful.', user: result.rows[0] });
   } catch (error) {
     res.status(500).json({ message: 'Login failed.', error: error.message });
@@ -727,6 +809,7 @@ app.post('/api/goals', async (req, res) => {
       [user_id, title, description || '', goal_type || null, equipment || null, fitness_level || null, target_weight || null, daily_steps || null]
     );
 
+    await unlockAchievement(Number(user_id), 'first_goal');
     res.status(201).json({ message: 'Goal saved successfully.', goal: result.rows[0] });
   } catch (error) {
     res.status(500).json({ message: 'Failed to save goal.', error: error.message });
@@ -757,6 +840,7 @@ app.post('/api/meals', async (req, res) => {
       [user_id, meal_name, meal_type, calories, protein_g || 0, carbs_g || 0, fats_g || 0]
     );
 
+    await unlockAchievement(Number(user_id), 'first_meal');
     res.status(201).json({ message: 'Meal saved successfully.', meal: result.rows[0] });
   } catch (error) {
     res.status(500).json({ message: 'Failed to save meal.', error: error.message });

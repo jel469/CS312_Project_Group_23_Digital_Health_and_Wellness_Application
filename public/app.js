@@ -28,6 +28,52 @@ const logout = async (messageElement) => {
   }
 };
 
+const unlockAchievement = async (key) => {
+  try {
+    const result = await request('/api/achievements/unlock', {
+      method: 'POST',
+      body: JSON.stringify({ key }),
+    });
+    return result.achievement;
+  } catch (error) {
+    console.warn(error.message);
+    return null;
+  }
+};
+
+const loadAchievements = async () => {
+  try {
+    return await request('/api/achievements');
+  } catch (error) {
+    console.warn(error.message);
+    return { achievements: [], earnedCount: 0 };
+  }
+};
+
+const renderAchievements = (container, achievements) => {
+  if (!container) return;
+  container.replaceChildren();
+
+  achievements.forEach((badge) => {
+    const item = document.createElement('div');
+    item.className = badge.earned ? 'achievement-card earned' : 'achievement-card locked';
+
+    const icon = document.createElement('span');
+    icon.className = 'achievement-icon';
+    icon.textContent = badge.icon;
+
+    const details = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = badge.name;
+    const description = document.createElement('p');
+    description.textContent = badge.description;
+
+    details.append(name, description);
+    item.append(icon, details);
+    container.append(item);
+  });
+};
+
 const request = async (url, options = {}) => {
   const response = await fetch(url, {
     ...options,
@@ -116,6 +162,11 @@ const initHomePage = () => {
   const user = ensureLoggedIn();
   if (!user) return;
 
+  const badgeCount = document.querySelector('.stat-grid .stat-box:last-child .stat-value');
+  loadAchievements().then((data) => {
+    if (badgeCount) badgeCount.textContent = data.earnedCount;
+  });
+
   const goalForm = document.getElementById('goal-form');
   const mealForm = document.getElementById('meal-form');
   const logoutBtn = document.getElementById('logout-btn');
@@ -181,6 +232,8 @@ const initHomePage = () => {
 const initCommunityPage = () => {
   const user = ensureLoggedIn();
   if (!user) return;
+
+  unlockAchievement('community_visited');
 
   const form = document.getElementById('post-form');
   const composer = document.getElementById('post-composer');
@@ -394,6 +447,24 @@ const initCommunityPage = () => {
   loadPosts();
 };
 
+// Profile page behavior
+const initProfilePage = () => {
+  const user = ensureLoggedIn();
+  if (!user) return;
+
+  const greeting = document.getElementById('user-greeting');
+  if (greeting) greeting.textContent = `Hello ${user.name}!`;
+
+  unlockAchievement('profile_visited');
+
+  const achievementContainer = document.getElementById('achievements-content');
+  loadAchievements().then((data) => {
+    renderAchievements(achievementContainer, data.achievements);
+  });
+
+  document.getElementById('logout-btn')?.addEventListener('click', () => logout(null));
+};
+
 // Initialize the appropriate page
 document.addEventListener('DOMContentLoaded', () => {
   if (window.location.pathname === '/login' || window.location.pathname === '/login.html') {
@@ -403,6 +474,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (window.location.pathname === '/community' || window.location.pathname === '/community.html') {
     initCommunityPage();
+    return;
+  }
+
+  if (window.location.pathname === '/profile' || window.location.pathname === '/profile.html') {
+    initProfilePage();
     return;
   }
 
