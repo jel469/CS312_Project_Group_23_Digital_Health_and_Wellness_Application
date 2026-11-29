@@ -61,13 +61,26 @@
           <p id="post-message" class="message" aria-live="polite"></p>
         </section>
 
+        <section class="card community-people" aria-labelledby="people-title">
+          <h2 id="people-title">Find people</h2>
+          <form id="user-search-form" class="user-search-form">
+            <label for="user-search">Search community members</label>
+            <div class="user-search-controls">
+              <input id="user-search" name="search" type="search" maxlength="100" />
+              <button class="secondary-btn" type="submit">Search</button>
+            </div>
+          </form>
+          <p id="people-message" class="message" aria-live="polite"></p>
+          <div id="user-list" class="user-list" aria-live="polite"></div>
+        </section>
+
         <section class="post-feed" aria-label="Community posts">
           <div class="post-feed-controls">
             <label for="post-feed-filter">Show</label>
             <select id="post-feed-filter" name="feed">
               <option value="recent">Recent</option>
               <option value="mine">My posts</option>
-              <option value="friends">Friends' posts</option>
+              <option value="friends">People I follow</option>
               <option value="recommended">Recommended</option>
             </select>
           </div>

@@ -171,6 +171,14 @@ async function initializeDatabase() {
         expires_at TIMESTAMPTZ NOT NULL
       );
 
+      CREATE TABLE IF NOT EXISTS user_follows (
+        follower_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        following_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (follower_id, following_id),
+        CHECK (follower_id <> following_id)
+      );
+
       CREATE TABLE IF NOT EXISTS goals (
         id SERIAL PRIMARY KEY,
         user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -300,19 +308,120 @@ app.get('/login', (req, res) => {
   res.sendFile(path.join(projectRoot, 'public', 'login.html'));
 });
 
+app.get('/api/users', requireAuthenticatedUser, async (req, res) => {
+  const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 100) : '';
+
+  try {
+    const result = await pool.query(
+      `SELECT users.id, users.name,
+              EXISTS (
+                SELECT 1
+                FROM user_follows
+                WHERE follower_id = $1 AND following_id = users.id
+              ) AS is_following,
+              (SELECT COUNT(*)::int FROM user_follows WHERE following_id = users.id) AS follower_count
+       FROM users
+       WHERE users.id <> $1 AND users.name ILIKE '%' || $2 || '%'
+       ORDER BY LOWER(users.name), users.id
+       LIMIT 50`,
+      [req.authenticatedUser.id, search]
+    );
+    res.set('Cache-Control', 'private, no-store');
+    res.json(result.rows);
+  } catch (error) {
+    console.error('Unable to load community users:', error.message);
+    res.status(500).json({ message: 'Unable to load community users.' });
+  }
+});
+
+app.get('/api/users/me/follows', requireAuthenticatedUser, async (req, res) => {
+  try {
+    const [following, followers] = await Promise.all([
+      pool.query(
+        `SELECT users.id, users.name
+         FROM user_follows
+         JOIN users ON users.id = user_follows.following_id
+         WHERE user_follows.follower_id = $1
+         ORDER BY LOWER(users.name), users.id`,
+        [req.authenticatedUser.id]
+      ),
+      pool.query(
+        `SELECT users.id, users.name
+         FROM user_follows
+         JOIN users ON users.id = user_follows.follower_id
+         WHERE user_follows.following_id = $1
+         ORDER BY LOWER(users.name), users.id`,
+        [req.authenticatedUser.id]
+      ),
+    ]);
+
+    res.set('Cache-Control', 'private, no-store');
+    res.json({ following: following.rows, followers: followers.rows });
+  } catch (error) {
+    console.error('Unable to load user connections:', error.message);
+    res.status(500).json({ message: 'Unable to load your followers and following.' });
+  }
+});
+
+app.post('/api/users/:userId/follow', requireAuthenticatedUser, async (req, res) => {
+  const targetUserId = Number(req.params.userId);
+  if (!Number.isSafeInteger(targetUserId) || targetUserId <= 0) {
+    return res.status(400).json({ message: 'Choose a valid user to follow.' });
+  }
+  if (targetUserId === req.authenticatedUser.id) {
+    return res.status(400).json({ message: 'You cannot follow yourself.' });
+  }
+
+  try {
+    const user = await pool.query('SELECT id FROM users WHERE id = $1', [targetUserId]);
+    if (user.rows.length === 0) {
+      return res.status(404).json({ message: 'User not found.' });
+    }
+
+    await pool.query(
+      'INSERT INTO user_follows (follower_id, following_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+      [req.authenticatedUser.id, targetUserId]
+    );
+    res.status(201).json({ message: 'You are now following this user.' });
+  } catch (error) {
+    console.error('Unable to follow user:', error.message);
+    res.status(500).json({ message: 'Unable to follow this user.' });
+  }
+});
+
+app.delete('/api/users/:userId/follow', requireAuthenticatedUser, async (req, res) => {
+  const targetUserId = Number(req.params.userId);
+  if (!Number.isSafeInteger(targetUserId) || targetUserId <= 0) {
+    return res.status(400).json({ message: 'Choose a valid user to unfollow.' });
+  }
+
+  try {
+    await pool.query(
+      'DELETE FROM user_follows WHERE follower_id = $1 AND following_id = $2',
+      [req.authenticatedUser.id, targetUserId]
+    );
+    res.json({ message: 'You have unfollowed this user.' });
+  } catch (error) {
+    console.error('Unable to unfollow user:', error.message);
+    res.status(500).json({ message: 'Unable to unfollow this user.' });
+  }
+});
+
 app.get('/api/posts', requireAuthenticatedUser, async (req, res) => {
   const feed = typeof req.query.feed === 'string' ? req.query.feed : 'recent';
   if (!['recent', 'mine', 'recommended', 'friends'].includes(feed)) {
     return res.status(400).json({ message: 'Choose a valid post feed.' });
   }
-  if (feed === 'friends') {
-    return res.status(501).json({ message: 'Friends’ posts are not available until friend connections are added.' });
-  }
 
   try {
     const postFields = `
       SELECT posts.id, posts.user_id, posts.title, posts.contents, posts.image_urls, posts.video_urls, posts.created_at,
-             users.name AS author
+             users.name AS author,
+             EXISTS (
+               SELECT 1
+               FROM user_follows
+               WHERE follower_id = $1 AND following_id = posts.user_id
+             ) AS is_following
       FROM posts
       JOIN users ON users.id = posts.user_id
     `;
@@ -343,6 +452,11 @@ app.get('/api/posts', requireAuthenticatedUser, async (req, res) => {
         )
         SELECT posts.id, posts.user_id, posts.title, posts.contents, posts.image_urls, posts.video_urls, posts.created_at,
                users.name AS author,
+               EXISTS (
+                 SELECT 1
+                 FROM user_follows
+                 WHERE follower_id = $1 AND following_id = posts.user_id
+               ) AS is_following,
                (CASE WHEN viewer.goal_type IS NOT NULL
                            AND LOWER(BTRIM(author_preferences.goal_type)) = LOWER(BTRIM(viewer.goal_type)) THEN 1 ELSE 0 END
                 + CASE WHEN viewer.fitness_level IS NOT NULL
@@ -364,11 +478,21 @@ app.get('/api/posts', requireAuthenticatedUser, async (req, res) => {
         ORDER BY recommendation_score DESC, posts.created_at DESC, posts.id DESC
         LIMIT 100;
       `, [req.authenticatedUser.id]);
+    } else if (feed === 'friends') {
+      result = await pool.query(
+        `${postFields}
+         JOIN user_follows ON user_follows.following_id = posts.user_id
+         WHERE user_follows.follower_id = $1
+         ORDER BY posts.created_at DESC, posts.id DESC
+         LIMIT 100;`,
+        [req.authenticatedUser.id]
+      );
     } else {
       result = await pool.query(
         `${postFields}
          ORDER BY posts.created_at DESC, posts.id DESC
-         LIMIT 100;`
+         LIMIT 100;`,
+        [req.authenticatedUser.id]
       );
     }
 

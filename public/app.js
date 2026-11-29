@@ -1,4 +1,5 @@
 const userStorageKey = 'wellness-user';
+const followUpdateStorageKey = (userId) => `wellness-follow-update-${userId}`;
 
 const ensureLoggedIn = () => {
   const user = JSON.parse(localStorage.getItem(userStorageKey) || 'null');
@@ -113,8 +114,57 @@ const initHomePage = () => {
   const goalForm = document.getElementById('goal-form');
   const mealForm = document.getElementById('meal-form');
   const logoutBtn = document.getElementById('logout-btn');
+  const followingList = document.getElementById('following-list');
+  const followersList = document.getElementById('followers-list');
+  const connectionsMessage = document.getElementById('connections-message');
+  const followingCount = document.getElementById('following-count');
+  const followersCount = document.getElementById('followers-count');
+  const followingToggle = document.getElementById('following-toggle');
+  const followersToggle = document.getElementById('followers-toggle');
 
   logoutBtn?.addEventListener('click', () => logout(null));
+
+  const renderConnections = (list, countElement, people, emptyText) => {
+    countElement.textContent = String(people.length);
+    list.replaceChildren();
+    if (people.length === 0) {
+      const emptyItem = document.createElement('li');
+      emptyItem.className = 'empty-feed';
+      emptyItem.textContent = emptyText;
+      list.append(emptyItem);
+      return;
+    }
+
+    people.forEach((person) => {
+      const item = document.createElement('li');
+      item.textContent = person.name;
+      list.append(item);
+    });
+  };
+
+  const toggleConnections = (button, list) => {
+    const isExpanded = button.getAttribute('aria-expanded') === 'true';
+    button.setAttribute('aria-expanded', String(!isExpanded));
+    list.hidden = isExpanded;
+  };
+
+  followingToggle?.addEventListener('click', () => toggleConnections(followingToggle, followingList));
+  followersToggle?.addEventListener('click', () => toggleConnections(followersToggle, followersList));
+
+  const loadConnections = async () => {
+    try {
+      const connections = await request('/api/users/me/follows');
+      renderConnections(followingList, followingCount, connections.following, 'You are not following anyone yet.');
+      renderConnections(followersList, followersCount, connections.followers, 'You do not have any followers yet.');
+      showMessage(connectionsMessage, '');
+    } catch (error) {
+      showMessage(connectionsMessage, error.message, 'error');
+    }
+  };
+
+  window.addEventListener('storage', (event) => {
+    if (event.key === followUpdateStorageKey(user.id)) loadConnections();
+  });
 
   goalForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -169,6 +219,8 @@ const initHomePage = () => {
       showMessage(message, error.message, 'error');
     }
   });
+
+  if (followingList && followersList) loadConnections();
 };
 
 const initCommunityPage = () => {
@@ -183,8 +235,72 @@ const initCommunityPage = () => {
   const message = document.getElementById('post-message');
   const feedMessage = document.getElementById('feed-message');
   const submitButton = document.getElementById('submit-post');
+  const userSearchForm = document.getElementById('user-search-form');
+  const userSearch = document.getElementById('user-search');
+  const userList = document.getElementById('user-list');
+  const peopleMessage = document.getElementById('people-message');
 
   document.getElementById('logout-btn')?.addEventListener('click', () => logout(feedMessage));
+
+  const changeFollow = async (targetUserId, isFollowing) => {
+    await request(`/api/users/${targetUserId}/follow`, {
+      method: isFollowing ? 'DELETE' : 'POST',
+    });
+    try {
+      localStorage.setItem(followUpdateStorageKey(user.id), `${Date.now()}-${Math.random()}`);
+    } catch (error) {
+      console.error('Unable to notify other tabs about follow changes:', error.message);
+    }
+    await Promise.all([loadUsers(), loadPosts()]);
+    showMessage(feedMessage, isFollowing ? 'You unfollowed this user.' : 'You are now following this user.', 'success');
+  };
+
+  const createFollowButton = (targetUserId, isFollowing) => {
+    const button = document.createElement('button');
+    button.className = 'secondary-btn';
+    button.type = 'button';
+    button.textContent = isFollowing ? 'Unfollow' : 'Follow';
+    button.setAttribute('aria-pressed', String(isFollowing));
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try {
+        await changeFollow(targetUserId, isFollowing);
+      } catch (error) {
+        showMessage(feedMessage, error.message, 'error');
+        button.disabled = false;
+      }
+    });
+    return button;
+  };
+
+  const loadUsers = async () => {
+    userList.replaceChildren();
+    showMessage(peopleMessage, '');
+    try {
+      const users = await request(`/api/users?search=${encodeURIComponent(userSearch.value.trim())}`);
+      if (users.length === 0) {
+        const emptyMessage = document.createElement('p');
+        emptyMessage.className = 'empty-feed';
+        emptyMessage.textContent = 'No community members found.';
+        userList.append(emptyMessage);
+        return;
+      }
+
+      users.forEach((person) => {
+        const row = document.createElement('div');
+        row.className = 'user-row';
+        const name = document.createElement('strong');
+        name.textContent = person.name;
+        const followerCount = document.createElement('span');
+        followerCount.className = 'user-follower-count';
+        followerCount.textContent = `${person.follower_count} followers`;
+        row.append(name, followerCount, createFollowButton(person.id, person.is_following));
+        userList.append(row);
+      });
+    } catch (error) {
+      showMessage(peopleMessage, error.message, 'error');
+    }
+  };
 
   const setComposerOpen = (isOpen) => {
     composer.hidden = !isOpen;
@@ -202,14 +318,6 @@ const initCommunityPage = () => {
     postList.replaceChildren();
     const feed = feedFilter.value;
 
-    if (feed === 'friends') {
-      const emptyMessage = document.createElement('p');
-      emptyMessage.className = 'card empty-feed';
-      emptyMessage.textContent = 'Friends’ posts will appear here once friend connections are available.';
-      postList.append(emptyMessage);
-      return;
-    }
-
     try {
       const posts = await request(`/api/posts?feed=${encodeURIComponent(feed)}`);
       if (posts.length === 0) {
@@ -219,6 +327,7 @@ const initCommunityPage = () => {
           recent: 'No posts yet. Be the first to share something!',
           mine: 'You haven’t shared any posts yet.',
           recommended: 'No recommended posts yet. Recommendations are based on shared fitness goals or fitness levels.',
+          friends: 'No posts from people you follow yet.',
         };
         emptyMessage.textContent = emptyMessages[feed] || 'No posts found.';
         postList.append(emptyMessage);
@@ -238,6 +347,12 @@ const initCommunityPage = () => {
         contents.className = 'post-contents';
         contents.textContent = post.contents;
         article.append(title, metadata, contents);
+        if (Number(post.user_id) !== Number(user.id)) {
+          const authorActions = document.createElement('div');
+          authorActions.className = 'post-author-actions';
+          authorActions.append(createFollowButton(post.user_id, post.is_following));
+          article.append(authorActions);
+        }
         (post.image_urls || []).forEach((imageUrl) => {
           const image = document.createElement('img');
           image.src = imageUrl;
@@ -361,6 +476,10 @@ const initCommunityPage = () => {
   };
 
   feedFilter.addEventListener('change', loadPosts);
+  userSearchForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    loadUsers();
+  });
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -383,6 +502,7 @@ const initCommunityPage = () => {
   });
 
   loadPosts();
+  loadUsers();
 };
 
 document.addEventListener('DOMContentLoaded', () => {

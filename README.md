@@ -29,11 +29,12 @@ Deployments must use persistent storage for `storage/` or replace it with privat
 object storage. User sessions are stored in PostgreSQL and sent in an HttpOnly
 cookie.
 
-The community feed can show recent posts, the signed-in user's own posts, or
-recommended posts. Recommendations currently rank posts from users with a
-matching fitness goal or fitness level recorded in their profile or latest
-saved goal, newest first. The Friends' posts option is a placeholder until
-friend connections are implemented.
+The community feed can show recent posts, the signed-in user's own posts, posts
+from people they follow, or recommended posts. Use Find people to search
+community members and follow or unfollow them. Follows are one-way; a user must
+follow you back separately to create a mutual connection. Recommendations rank
+posts from users with a matching fitness goal or fitness level recorded in their
+profile or latest saved goal, newest first.
 
 ## Database setup
 

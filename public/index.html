@@ -56,6 +56,27 @@
           </div>
         </section>
 
+        <section class="card profile-connections" aria-labelledby="connections-title">
+          <h2 id="connections-title">Your community</h2>
+          <p id="connections-message" class="message" aria-live="polite"></p>
+          <div class="connection-grid">
+            <section aria-labelledby="following-title">
+              <button class="connection-toggle" id="following-toggle" type="button" aria-expanded="false" aria-controls="following-list">
+                <span id="following-title">Following</span>
+                <strong id="following-count">0</strong>
+              </button>
+              <ul id="following-list" class="connection-list" aria-live="polite" hidden></ul>
+            </section>
+            <section aria-labelledby="followers-title">
+              <button class="connection-toggle" id="followers-toggle" type="button" aria-expanded="false" aria-controls="followers-list">
+                <span id="followers-title">Followers</span>
+                <strong id="followers-count">0</strong>
+              </button>
+              <ul id="followers-list" class="connection-list" aria-live="polite" hidden></ul>
+            </section>
+          </div>
+        </section>
+
         <section class="section-grid">
           <div class="card">
             <h2 class="form-title">Set a personal goal</h2>
