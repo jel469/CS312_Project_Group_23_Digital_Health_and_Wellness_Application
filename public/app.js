@@ -1,6 +1,9 @@
+// Handles login, dashboard actions, and community feed interactions.
 const userStorageKey = 'wellness-user';
 const followUpdateStorageKey = (userId) => `wellness-follow-update-${userId}`;
 
+// Handles the Checks of if the user is signed in,
+// if not redirect to login page
 const ensureLoggedIn = () => {
   const user = JSON.parse(localStorage.getItem(userStorageKey) || 'null');
   if (!user && window.location.pathname !== '/login') {
@@ -26,6 +29,52 @@ const logout = async (messageElement) => {
   }
 };
 
+const unlockAchievement = async (key) => {
+  try {
+    const result = await request('/api/achievements/unlock', {
+      method: 'POST',
+      body: JSON.stringify({ key }),
+    });
+    return result.achievement;
+  } catch (error) {
+    console.warn(error.message);
+    return null;
+  }
+};
+
+const loadAchievements = async () => {
+  try {
+    return await request('/api/achievements');
+  } catch (error) {
+    console.warn(error.message);
+    return { achievements: [], earnedCount: 0 };
+  }
+};
+
+const renderAchievements = (container, achievements) => {
+  if (!container) return;
+  container.replaceChildren();
+
+  achievements.forEach((badge) => {
+    const item = document.createElement('div');
+    item.className = badge.earned ? 'achievement-card earned' : 'achievement-card locked';
+
+    const icon = document.createElement('span');
+    icon.className = 'achievement-icon';
+    icon.textContent = badge.icon;
+
+    const details = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = badge.name;
+    const description = document.createElement('p');
+    description.textContent = badge.description;
+
+    details.append(name, description);
+    item.append(icon, details);
+    container.append(item);
+  });
+};
+
 const request = async (url, options = {}) => {
   const response = await fetch(url, {
     ...options,
@@ -43,6 +92,7 @@ const request = async (url, options = {}) => {
   return data;
 };
 
+// Handling login and signup page behavior
 const initLoginPage = () => {
   const tabs = document.querySelectorAll('.tab');
   const forms = {
@@ -107,64 +157,22 @@ const initLoginPage = () => {
   });
 };
 
+// Home dashboard behavior for saving goals and meals.
+// Personal tracking goals, meal logging, and fitness tracking. WIP
 const initHomePage = () => {
   const user = ensureLoggedIn();
   if (!user) return;
 
+  const badgeCount = document.querySelector('.stat-grid .stat-box:last-child .stat-value');
+  loadAchievements().then((data) => {
+    if (badgeCount) badgeCount.textContent = data.earnedCount;
+  });
+
   const goalForm = document.getElementById('goal-form');
   const mealForm = document.getElementById('meal-form');
   const logoutBtn = document.getElementById('logout-btn');
-  const followingList = document.getElementById('following-list');
-  const followersList = document.getElementById('followers-list');
-  const connectionsMessage = document.getElementById('connections-message');
-  const followingCount = document.getElementById('following-count');
-  const followersCount = document.getElementById('followers-count');
-  const followingToggle = document.getElementById('following-toggle');
-  const followersToggle = document.getElementById('followers-toggle');
 
   logoutBtn?.addEventListener('click', () => logout(null));
-
-  const renderConnections = (list, countElement, people, emptyText) => {
-    countElement.textContent = String(people.length);
-    list.replaceChildren();
-    if (people.length === 0) {
-      const emptyItem = document.createElement('li');
-      emptyItem.className = 'empty-feed';
-      emptyItem.textContent = emptyText;
-      list.append(emptyItem);
-      return;
-    }
-
-    people.forEach((person) => {
-      const item = document.createElement('li');
-      item.textContent = person.name;
-      list.append(item);
-    });
-  };
-
-  const toggleConnections = (button, list) => {
-    const isExpanded = button.getAttribute('aria-expanded') === 'true';
-    button.setAttribute('aria-expanded', String(!isExpanded));
-    list.hidden = isExpanded;
-  };
-
-  followingToggle?.addEventListener('click', () => toggleConnections(followingToggle, followingList));
-  followersToggle?.addEventListener('click', () => toggleConnections(followersToggle, followersList));
-
-  const loadConnections = async () => {
-    try {
-      const connections = await request('/api/users/me/follows');
-      renderConnections(followingList, followingCount, connections.following, 'You are not following anyone yet.');
-      renderConnections(followersList, followersCount, connections.followers, 'You do not have any followers yet.');
-      showMessage(connectionsMessage, '');
-    } catch (error) {
-      showMessage(connectionsMessage, error.message, 'error');
-    }
-  };
-
-  window.addEventListener('storage', (event) => {
-    if (event.key === followUpdateStorageKey(user.id)) loadConnections();
-  });
 
   goalForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -223,9 +231,12 @@ const initHomePage = () => {
   if (followingList && followersList) loadConnections();
 };
 
+// Community feed behavior 
 const initCommunityPage = () => {
   const user = ensureLoggedIn();
   if (!user) return;
+
+  unlockAchievement('community_visited');
 
   const form = document.getElementById('post-form');
   const composer = document.getElementById('post-composer');
@@ -318,6 +329,7 @@ const initCommunityPage = () => {
     postList.replaceChildren();
     const feed = feedFilter.value;
 
+    // Fetch and display posts based on the selected feed listed here
     try {
       const posts = await request(`/api/posts?feed=${encodeURIComponent(feed)}`);
       if (posts.length === 0) {
@@ -372,22 +384,22 @@ const initCommunityPage = () => {
 
         if (Number(post.user_id) === Number(user.id)) {
           const actions = document.createElement('div');
-          actions.className = 'post-actions';
+          actions.className = 'user-post-controls';
 
           const editButton = document.createElement('button');
-          editButton.className = 'secondary-btn';
+          editButton.className = 'ghost-action-btn';
           editButton.type = 'button';
           editButton.textContent = 'Edit';
           editButton.setAttribute('aria-expanded', 'false');
           editButton.setAttribute('aria-controls', `edit-post-${post.id}`);
 
           const deleteButton = document.createElement('button');
-          deleteButton.className = 'secondary-btn delete-post-btn';
+          deleteButton.className = 'danger-action-btn';
           deleteButton.type = 'button';
           deleteButton.textContent = 'Delete';
 
           const editForm = document.createElement('form');
-          editForm.className = 'post-form edit-post-form';
+          editForm.className = 'edit-post-box';
           editForm.id = `edit-post-${post.id}`;
           editForm.hidden = true;
           const titleLabel = document.createElement('label');
@@ -410,13 +422,13 @@ const initCommunityPage = () => {
           contentsLabel.append(contentsInput);
 
           const formActions = document.createElement('div');
-          formActions.className = 'post-form-actions';
+          formActions.className = 'edit-post-footer';
           const saveButton = document.createElement('button');
-          saveButton.className = 'primary-btn';
+          saveButton.className = 'save-post-btn';
           saveButton.type = 'submit';
           saveButton.textContent = 'Save changes';
           const cancelButton = document.createElement('button');
-          cancelButton.className = 'secondary-btn';
+          cancelButton.className = 'cancel-post-btn';
           cancelButton.type = 'button';
           cancelButton.textContent = 'Cancel';
           formActions.append(saveButton, cancelButton);
@@ -481,6 +493,7 @@ const initCommunityPage = () => {
     loadUsers();
   });
 
+  // Handling post submission
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     showMessage(message, '');
@@ -505,6 +518,76 @@ const initCommunityPage = () => {
   loadUsers();
 };
 
+// Profile page behavior
+const initProfilePage = () => {
+  const user = ensureLoggedIn();
+  if (!user) return;
+
+  const greeting = document.getElementById('user-greeting');
+  if (greeting) greeting.textContent = `Hello ${user.name}!`;
+
+  unlockAchievement('profile_visited');
+
+  const achievementContainer = document.getElementById('achievements-content');
+  loadAchievements().then((data) => {
+    renderAchievements(achievementContainer, data.achievements);
+  });
+
+  const followingList = document.getElementById('following-list');
+  const followersList = document.getElementById('followers-list');
+  const followingCount = document.getElementById('following-count');
+  const followersCount = document.getElementById('followers-count');
+  const followingToggle = document.getElementById('following-toggle');
+  const followersToggle = document.getElementById('followers-toggle');
+  const connectionsMessage = document.getElementById('connections-message');
+
+  const renderConnections = (list, countElement, people, emptyText) => {
+    countElement.textContent = String(people.length);
+    list.replaceChildren();
+    if (people.length === 0) {
+      const emptyItem = document.createElement('li');
+      emptyItem.className = 'empty-feed';
+      emptyItem.textContent = emptyText;
+      list.append(emptyItem);
+      return;
+    }
+
+    people.forEach((person) => {
+      const item = document.createElement('li');
+      item.textContent = person.name;
+      list.append(item);
+    });
+  };
+
+  const toggleConnections = (button, list) => {
+    const isExpanded = button.getAttribute('aria-expanded') === 'true';
+    button.setAttribute('aria-expanded', String(!isExpanded));
+    list.hidden = isExpanded;
+  };
+
+  followingToggle.addEventListener('click', () => toggleConnections(followingToggle, followingList));
+  followersToggle.addEventListener('click', () => toggleConnections(followersToggle, followersList));
+
+  const loadConnections = async () => {
+    try {
+      const connections = await request('/api/users/me/follows');
+      renderConnections(followingList, followingCount, connections.following, 'You are not following anyone yet.');
+      renderConnections(followersList, followersCount, connections.followers, 'You do not have any followers yet.');
+      showMessage(connectionsMessage, '');
+    } catch (error) {
+      showMessage(connectionsMessage, error.message, 'error');
+    }
+  };
+
+  window.addEventListener('storage', (event) => {
+    if (event.key === followUpdateStorageKey(user.id)) loadConnections();
+  });
+  loadConnections();
+
+  document.getElementById('logout-btn')?.addEventListener('click', () => logout(null));
+};
+
+// Initialize the appropriate page
 document.addEventListener('DOMContentLoaded', () => {
   if (window.location.pathname === '/login' || window.location.pathname === '/login.html') {
     initLoginPage();
@@ -513,6 +596,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (window.location.pathname === '/community' || window.location.pathname === '/community.html') {
     initCommunityPage();
+    return;
+  }
+
+  if (window.location.pathname === '/profile' || window.location.pathname === '/profile.html') {
+    initProfilePage();
     return;
   }
 
