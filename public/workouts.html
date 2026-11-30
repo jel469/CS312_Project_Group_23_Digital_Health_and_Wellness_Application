@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WellnessFlow - Workouts</title>
+  
+  <link rel="stylesheet" href="styles.css">
+
+  <style>
+    .user-badge {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+    }
+
+    .avatar-circle {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 2px solid var(--primary);
+      display: grid;
+      place-items: center;
+      font-size: 25px;
+    }
+
+    .workout-templates-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(240px, 1fr));
+      gap: 24px;
+      margin-top: 20px;
+    }
+
+    /* live timer display inside the active session card */
+    .timer-display {
+      font-size: 2.5rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin: 12px 0;
+    }
+
+    @media (max-width: 900px) {
+      .workout-templates-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+
+    <!-- TOP NAVIGATION BAR-->
+    <header class="topbar">
+      <div class="brand">Workouts</div>
+
+      <nav class="nav">
+        <a href="dashboard.html">Dashboard</a>
+        <a href="workouts.html">Workouts</a>
+        <a href="nutrition.html">Nutrition</a>
+        <a href="profile.html">Profile</a>
+        
+        <div class="user-badge">
+          <!-- BACKEND NOTE: replace with logged-in user's name from session/API -->
+          <span id="user-greeting">Hello User!</span>
+          <div class="avatar-circle" id="user-avatar" title="User Profile Picture">
+            &#128100;
+          </div>
+        </div>
+
+        <!-- BACKEND NOTE: connect to logout function (e.g., POST /api/auth/logout) -->
+        <button class="logout-btn" id="logout-btn" type="button">Log out</button>
+      </nav>
+    </header>
+
+    <!--MAIN CONTENT-->
+    <main>
+
+      <section class="hero">
+        
+        <!-- left card: active workout starter / timer -->
+        <div class="card">
+          <p class="eyebrow">ACTIVE SESSION</p>
+          <h1 id="active-workout-title">Ready to Train?</h1>
+          <p id="active-workout-desc">Select a quick-start routine below or start a custom timer to track your workout in real time.</p>
+          
+          <!--timer placeholder -->
+          <div class="timer-display" id="workout-timer">00:00:00</div>
+
+          <div class="hero-actions">
+            <!--BACKEND NOTE: connect log a workout to backend -->
+            <button class="primary-btn" id="start-timer-btn" type="button" style="margin-top: 0;">Start Session</button>
+            <button class="secondary-btn" id="reset-timer-btn" type="button">Reset</button>
+          </div>
+        </div>
+
+        <!-- Right card-->
+        <div class="card">
+          <h2 class="form-title">Workout Summary</h2>
+          <!-- BACKEND NOTE: generate stats based on logged workouts in backend-->
+          <div class="stat-grid">
+            <div class="stat-box">
+              <span class="stat-label">This Week</span>
+              <span class="stat-value" id="stat-weekly-workouts">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Active Minutes</span>
+              <span class="stat-value" id="stat-active-mins">0m</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Calories Burned</span>
+              <span class="stat-value" id="stat-calories-burned">0</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-label">Current Streak</span>
+              <span class="stat-value" id="stat-workout-streak">0 days</span>
+            </div>
+          </div>
+        </div>
+
+      </section>
+
+      <!--QUICK-START WORKOUT ROUTINES-->
+      <section style="margin-top: 36px;">
+        <p class="eyebrow">CHOOSE A ROUTINE</p>
+        <h2 class="form-title">Start a Guided Workout</h2>
+
+        <!-- BACKEND NOTE: Eventually populate these cards from a table of workouts-->
+        <div class="workout-templates-grid">
+          
+          <!-- Routine placeholder 1: Cardio -->
+          <div class="card">
+            <p class="eyebrow">CARDIO &bull; 30 MIN</p>
+            <h3 class="form-title">Endurance Run / Walk</h3>
+            <p style="color: var(--muted); line-height: 1.6;">
+              Steady state cardiovascular session focused on stamina and daily step goals.
+            </p>
+            <button 
+              class="primary-btn select-workout-btn" 
+              type="button" 
+              data-name="Endurance Run / Walk" 
+              data-type="Cardio" 
+              data-duration="30">
+              Start Cardio
+            </button>
+          </div>
+
+          <!-- Routine placeholder 2: Strength -->
+          <div class="card">
+            <p class="eyebrow">STRENGTH &bull; 45 MIN</p>
+            <h3 class="form-title">Full-Body Dumbbell</h3>
+            <p style="color: var(--muted); line-height: 1.6;">
+              Compound strength movements targeting upper body, core, and lower body.
+            </p>
+            <button 
+              class="primary-btn select-workout-btn" 
+              type="button" 
+              data-name="Full-Body Dumbbell" 
+              data-type="Strength" 
+              data-duration="45">
+              Start Strength
+            </button>
+          </div>
+
+          <!-- Routine placeholder 3: Flexibility / Mobility -->
+          <div class="card">
+            <p class="eyebrow">MOBILITY &bull; 15 MIN</p>
+            <h3 class="form-title">Recovery &amp; Stretch</h3>
+            <p style="color: var(--muted); line-height: 1.6;">
+              Low impact flexibility flow to reduce soreness and improve range of motion.
+            </p>
+            <button 
+              class="primary-btn select-workout-btn" 
+              type="button" 
+              data-name="Recovery & Stretch" 
+              data-type="Flexibility" 
+              data-duration="15">
+              Start Mobility
+            </button>
+          </div>
+
+        </div>
+      </section>
+
+      <!--LOG A WORKOUT AND RECENT WORKOUT HISTORY-->
+      <section class="section-grid">
+
+        <!--Left Card: Log Completed Workout Form-->
+        <div class="card">
+          <h2 class="form-title">Log a Workout</h2>
+          
+          <!-- BACKEND NOTE: Submit this form via POST to save to the user's database record -->
+          <form class="goal-form" id="workout-log-form">
+            <label for="workout-name">
+              Workout Name
+              <input type="text" id="workout-name" name="workoutName" placeholder="e.g., Morning 5K Run" required />
+            </label>
+
+            <div class="form-row">
+              <label for="workout-type">
+                Category
+                <select id="workout-type" name="workoutType">
+                  <option value="Cardio">Cardio</option>
+                  <option value="Strength">Strength Training</option>
+                  <option value="Flexibility">Flexibility / Yoga</option>
+                  <option value="Sports">Sports / Other</option>
+                </select>
+              </label>
+
+              <label for="workout-duration">
+                Duration (minutes)
+                <input type="number" id="workout-duration" name="duration" placeholder="30" min="1" required />
+              </label>
+            </div>
+
+            <div class="form-row">
+              <label for="workout-intensity">
+                Intensity
+                <select id="workout-intensity" name="intensity">
+                  <option value="Light">Light</option>
+                  <option value="Moderate" selected>Moderate</option>
+                  <option value="Vigorous">Vigorous</option>
+                </select>
+              </label>
+
+              <label for="workout-calories">
+                Est. Calories Burned
+                <input type="number" id="workout-calories" name="calories" placeholder="250" min="0" />
+              </label>
+            </div>
+
+            <label for="workout-notes">
+              Notes (Sets, reps, distance, or how you felt)
+              <input type="text" id="workout-notes" name="notes" placeholder="Your notes here" />
+            </label>
+
+            <button type="submit" class="primary-btn">Save Workout Log</button>
+            <p class="message" id="workout-form-message"></p>
+          </form>
+        </div>
+
+        <!-- Right Card: Recent Workout Logs-->
+        <div class="card">
+          <h2 class="form-title">Recent Workout Logs</h2>
+          
+          
+          <div id="recent-workouts-list">
+            <!-- BACKEND NOTE: Populate this list from GET (and mirror it on profile.html's Personal Logs) -->
+        </div>
+
+      </section>
+
+    </main>
+
+  </div>
+
+  <script>
+    //WORKOUT TIMER & QUICK-START LOGIC
+    let timerInterval = null;
+    let secondsElapsed = 0;
+
+    const timerDisplay = document.getElementById('workout-timer');
+    const startBtn = document.getElementById('start-timer-btn');
+    const resetBtn = document.getElementById('reset-timer-btn');
+
+    function formatTime(totalSeconds) {
+      const hrs = String(Math.floor(totalSeconds / 3600)).padStart(2, '0');
+      const mins = String(Math.floor((totalSeconds % 3600) / 60)).padStart(2, '0');
+      const secs = String(totalSeconds % 60).padStart(2, '0');
+      return `${hrs}:${mins}:${secs}`;
+    }
+
+    startBtn.addEventListener('click', () => {
+      if (timerInterval) {
+        // pause timer
+        clearInterval(timerInterval);
+        timerInterval = null;
+        startBtn.textContent = 'Resume Session';
+      } else {
+        // start timer
+        startBtn.textContent = 'Pause Session';
+        timerInterval = setInterval(() => {
+          secondsElapsed++;
+          timerDisplay.textContent = formatTime(secondsElapsed);
+        }, 1000);
+      }
+    });
+
+    resetBtn.addEventListener('click', () => {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      secondsElapsed = 0;
+      timerDisplay.textContent = '00:00:00';
+      startBtn.textContent = 'Start Session';
+    });
+
+    // Clicking Start Cardio / Strength / Mobility loads that routine into the Log Form
+    document.querySelectorAll('.select-workout-btn').forEach(button => {
+      button.addEventListener('click', () => {
+        const name = button.dataset.name;
+        const type = button.dataset.type;
+        const duration = button.dataset.duration;
+
+        document.getElementById('active-workout-title').textContent = name;
+        document.getElementById('workout-name').value = name;
+        document.getElementById('workout-type').value = type;
+        document.getElementById('workout-duration').value = duration;
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+    });
+  </script>
+
+</body>
+</html>
