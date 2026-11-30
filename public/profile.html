@@ -133,6 +133,56 @@
 
       </section>
 
+      <section class="card profile-stats" aria-labelledby="stats-title">
+        <p class="eyebrow">Your totals</p>
+        <h2 id="stats-title" class="form-title">Lifetime stats</h2>
+        <p id="stats-message" class="message" aria-live="polite"></p>
+        <div class="stat-grid">
+          <div class="stat-box">
+            <span class="stat-label">Steps taken</span>
+            <span class="stat-value" id="total-steps-stat">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Water logged</span>
+            <span class="stat-value" id="total-water-stat">0 L</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Meals logged</span>
+            <span class="stat-value" id="meals-logged-stat">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Weight change</span>
+            <span class="stat-value" id="weight-change-stat">No check-ins</span>
+            <small>Compared with your first check-in, in pounds</small>
+          </div>
+        </div>
+
+        <div class="profile-stat-forms">
+          <form id="water-log-form" class="meal-form">
+            <h3>Log water</h3>
+            <label>
+              Amount in liters
+              <input id="water-liters" type="number" min="0.05" max="20" step="0.05" required />
+            </label>
+            <button class="secondary-btn" id="submit-water-log" type="submit">Add water</button>
+            <p id="water-message" class="message" aria-live="polite"></p>
+          </form>
+
+          <form id="weight-checkin-form" class="meal-form">
+            <h3>Log weight</h3>
+            <label>
+              Weight in pounds
+              <input id="weight-lbs" type="number" min="1" max="1100" step="0.1" required />
+            </label>
+            <button class="secondary-btn" id="submit-weight-checkin" type="submit">Save check-in</button>
+            <p id="weight-message" class="message" aria-live="polite"></p>
+            <button class="secondary-btn" id="share-weight-milestone" type="button" hidden>
+              Share your weight-loss badge
+            </button>
+          </form>
+        </div>
+      </section>
+
       <section class="card profile-connections" aria-labelledby="connections-title">
         <p class="eyebrow">Your community</p>
         <h2 id="connections-title" class="form-title">Followers and following</h2>
@@ -158,7 +208,28 @@
       <section class="card achievements-section">
         <p class="eyebrow">Your progress</p>
         <h2 class="form-title">Achievements</h2>
+        <div id="achievement-streaks" class="achievement-streaks" aria-label="Current activity streaks"></div>
         <div id="achievements-content" class="achievements-grid"></div>
+        <p id="achievement-share-status" class="message" aria-live="polite"></p>
+      </section>
+
+      <section class="card achievement-share-composer" id="achievement-share-composer" aria-labelledby="achievement-share-title-heading" hidden>
+        <h2 id="achievement-share-title-heading" class="form-title">Share your achievement</h2>
+        <form id="achievement-share-form" class="post-form">
+          <label>
+            Post title
+            <input id="achievement-share-title" name="title" type="text" maxlength="150" required />
+          </label>
+          <label>
+            Message
+            <textarea id="achievement-share-contents" name="contents" rows="4" maxlength="10000" required></textarea>
+          </label>
+          <div class="post-form-actions">
+            <button class="primary-btn" id="submit-achievement-share" type="submit">Share post</button>
+            <button class="secondary-btn" id="cancel-achievement-share" type="button">Cancel</button>
+          </div>
+        </form>
+        <p id="achievement-share-message" class="message" aria-live="polite"></p>
       </section>
 
       <!-- BOTTOM SECTION, your personal videos -->

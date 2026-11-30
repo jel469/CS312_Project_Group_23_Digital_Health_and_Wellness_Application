@@ -10,6 +10,43 @@ CREATE TABLE IF NOT EXISTS users (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+CREATE TABLE IF NOT EXISTS achievements (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    achievement_key VARCHAR(50) NOT NULL,
+    earned_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (user_id, achievement_key)
+);
+
+CREATE TABLE IF NOT EXISTS user_activity_days (
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    activity_type VARCHAR(30) NOT NULL CHECK (activity_type IN ('login', 'meal', 'step_goal')),
+    activity_date DATE NOT NULL DEFAULT CURRENT_DATE,
+    PRIMARY KEY (user_id, activity_type, activity_date)
+);
+
+CREATE TABLE IF NOT EXISTS step_logs (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    logged_on DATE NOT NULL DEFAULT CURRENT_DATE,
+    steps INT NOT NULL CHECK (steps >= 0),
+    UNIQUE (user_id, logged_on)
+);
+
+CREATE TABLE IF NOT EXISTS water_logs (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    amount_ml INT NOT NULL CHECK (amount_ml > 0),
+    logged_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS weight_logs (
+    id SERIAL PRIMARY KEY,
+    user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    weight_kg NUMERIC(5,2) NOT NULL CHECK (weight_kg > 0),
+    recorded_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 CREATE TABLE IF NOT EXISTS user_sessions (
     token_hash CHAR(64) PRIMARY KEY,
     user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -59,6 +96,10 @@ CREATE TABLE IF NOT EXISTS meals (
     fats_g INT,
     consumed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE INDEX IF NOT EXISTS idx_water_logs_user_id ON water_logs (user_id);
+CREATE INDEX IF NOT EXISTS idx_weight_logs_user_recorded ON weight_logs (user_id, recorded_at, id);
+CREATE INDEX IF NOT EXISTS idx_meals_user_id ON meals (user_id);
 
 CREATE TABLE IF NOT EXISTS workout_plans (
     id SERIAL PRIMARY KEY,

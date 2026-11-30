@@ -1,6 +1,12 @@
 // Handles login, dashboard actions, and community feed interactions.
 const userStorageKey = 'wellness-user';
 const followUpdateStorageKey = (userId) => `wellness-follow-update-${userId}`;
+const communityPostDraftKey = 'wellness-community-post-draft';
+
+const prepareCommunityPost = (title, contents) => {
+  sessionStorage.setItem(communityPostDraftKey, JSON.stringify({ title, contents }));
+  window.location.href = '/community.html';
+};
 
 // Handles the Checks of if the user is signed in,
 // if not redirect to login page
@@ -51,7 +57,7 @@ const loadAchievements = async () => {
   }
 };
 
-const renderAchievements = (container, achievements) => {
+const renderAchievements = (container, achievements, onShare) => {
   if (!container) return;
   container.replaceChildren();
 
@@ -71,6 +77,17 @@ const renderAchievements = (container, achievements) => {
 
     details.append(name, description);
     item.append(icon, details);
+
+    if (badge.earned && onShare) {
+      const shareButton = document.createElement('button');
+      shareButton.className = 'secondary-btn achievement-share-btn';
+      shareButton.type = 'button';
+      shareButton.textContent = 'Share';
+      shareButton.setAttribute('aria-label', `Share ${badge.name} achievement`);
+      shareButton.addEventListener('click', () => onShare(badge));
+      item.append(shareButton);
+    }
+
     container.append(item);
   });
 };
@@ -170,9 +187,20 @@ const initHomePage = () => {
 
   const goalForm = document.getElementById('goal-form');
   const mealForm = document.getElementById('meal-form');
+  const stepsForm = document.getElementById('steps-form');
+  const shareStepsButton = document.getElementById('share-steps-target');
   const logoutBtn = document.getElementById('logout-btn');
+  let stepPostDraft = null;
 
   logoutBtn?.addEventListener('click', () => logout(null));
+  shareStepsButton?.addEventListener('click', () => {
+    if (!stepPostDraft) return;
+    try {
+      prepareCommunityPost(stepPostDraft.title, stepPostDraft.contents);
+    } catch (error) {
+      showMessage(document.getElementById('steps-message'), error.message, 'error');
+    }
+  });
 
   goalForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -228,7 +256,37 @@ const initHomePage = () => {
     }
   });
 
-  if (followingList && followersList) loadConnections();
+  stepsForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const message = document.getElementById('steps-message');
+    const steps = Number(document.getElementById('steps-today').value);
+    shareStepsButton.hidden = true;
+    stepPostDraft = null;
+
+    try {
+      const result = await request('/api/steps', {
+        method: 'POST',
+        body: JSON.stringify({ steps }),
+      });
+      const earned = result.newly_earned.map((achievement) => achievement.name);
+      shareStepsButton.hidden = !result.met_goal;
+      if (result.met_goal) {
+        const achievementMessage = earned.length > 0 ? ` I also earned ${earned.join(', ')}.` : '';
+        stepPostDraft = {
+          title: 'I reached my daily step target!',
+          contents: `I reached my daily step target of ${result.target_steps.toLocaleString()} steps today.${achievementMessage}`,
+        };
+      }
+      const streakMessage = result.met_goal
+        ? ` Step-goal streak: ${result.current_streak} day${result.current_streak === 1 ? '' : 's'}.`
+        : ` Your target is ${result.target_steps.toLocaleString()} steps.`;
+      const earnedMessage = earned.length > 0 ? ` Achievement unlocked: ${earned.join(', ')}!` : '';
+      showMessage(message, `${result.message}${streakMessage}${earnedMessage}`, 'success');
+    } catch (error) {
+      showMessage(message, error.message, 'error');
+    }
+  });
+
 };
 
 // Community feed behavior 
@@ -324,6 +382,19 @@ const initCommunityPage = () => {
 
   toggleButton.addEventListener('click', () => setComposerOpen(composer.hidden));
   document.getElementById('cancel-post').addEventListener('click', () => setComposerOpen(false));
+
+  const preparedDraft = sessionStorage.getItem(communityPostDraftKey);
+  if (preparedDraft) {
+    sessionStorage.removeItem(communityPostDraftKey);
+    try {
+      const draft = JSON.parse(preparedDraft);
+      document.getElementById('post-title').value = draft.title;
+      document.getElementById('post-contents').value = draft.contents;
+      setComposerOpen(true);
+    } catch (error) {
+      showMessage(feedMessage, `Unable to restore the prepared post: ${error.message}`, 'error');
+    }
+  }
 
   const loadPosts = async () => {
     postList.replaceChildren();
@@ -526,11 +597,163 @@ const initProfilePage = () => {
   const greeting = document.getElementById('user-greeting');
   if (greeting) greeting.textContent = `Hello ${user.name}!`;
 
-  unlockAchievement('profile_visited');
+  const statsMessage = document.getElementById('stats-message');
+  const totalStepsStat = document.getElementById('total-steps-stat');
+  const totalWaterStat = document.getElementById('total-water-stat');
+  const mealsLoggedStat = document.getElementById('meals-logged-stat');
+  const weightChangeStat = document.getElementById('weight-change-stat');
+  const waterForm = document.getElementById('water-log-form');
+  const waterButton = document.getElementById('submit-water-log');
+  const weightForm = document.getElementById('weight-checkin-form');
+  const weightButton = document.getElementById('submit-weight-checkin');
+  const weightShareButton = document.getElementById('share-weight-milestone');
+  let weightMilestonePost = null;
+
+  weightShareButton.addEventListener('click', () => {
+    if (!weightMilestonePost) return;
+    try {
+      prepareCommunityPost(weightMilestonePost.title, weightMilestonePost.contents);
+    } catch (error) {
+      showMessage(document.getElementById('weight-message'), error.message, 'error');
+    }
+  });
+
+  const loadProfileStats = async () => {
+    try {
+      const stats = await request('/api/stats/me');
+      totalStepsStat.textContent = Number(stats.total_steps).toLocaleString();
+      totalWaterStat.textContent = `${Number(stats.water_liters).toLocaleString(undefined, {
+        maximumFractionDigits: 2,
+      })} L`;
+      mealsLoggedStat.textContent = Number(stats.meals_logged).toLocaleString();
+
+      if (stats.weight_checkins === 0) {
+        weightChangeStat.textContent = 'No check-ins';
+      } else if (stats.weight_checkins === 1) {
+        weightChangeStat.textContent = 'Baseline saved';
+      } else if (stats.weight_change_lbs > 0) {
+        weightChangeStat.textContent = `${Number(stats.weight_change_lbs).toLocaleString()} lb lost`;
+      } else if (stats.weight_change_lbs < 0) {
+        weightChangeStat.textContent = `${Math.abs(Number(stats.weight_change_lbs)).toLocaleString()} lb gained`;
+      } else {
+        weightChangeStat.textContent = 'No change';
+      }
+
+      showMessage(statsMessage, '');
+    } catch (error) {
+      showMessage(statsMessage, error.message, 'error');
+    }
+  };
+
+  waterForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    waterButton.disabled = true;
+    const message = document.getElementById('water-message');
+    showMessage(message, '');
+
+    try {
+      await request('/api/water', {
+        method: 'POST',
+        body: JSON.stringify({ amount_liters: Number(document.getElementById('water-liters').value) }),
+      });
+      waterForm.reset();
+      showMessage(message, 'Water entry saved.', 'success');
+      await loadProfileStats();
+    } catch (error) {
+      showMessage(message, error.message, 'error');
+    } finally {
+      waterButton.disabled = false;
+    }
+  });
+
+  weightForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    weightButton.disabled = true;
+    const message = document.getElementById('weight-message');
+    weightShareButton.hidden = true;
+    weightMilestonePost = null;
+    showMessage(message, '');
+
+    try {
+      const result = await request('/api/weight', {
+        method: 'POST',
+        body: JSON.stringify({ weight_lbs: Number(document.getElementById('weight-lbs').value) }),
+      });
+      weightForm.reset();
+      const earned = result.newly_earned || [];
+      weightShareButton.hidden = earned.length === 0;
+      if (earned.length > 0) {
+        const milestoneNames = earned.map((achievement) => achievement.name);
+        const loss = Number(result.weight_change_lbs).toLocaleString();
+        weightMilestonePost = {
+          title: `I reached a weight-loss milestone!`,
+          contents: `I’ve lost ${loss} lb compared with my first weight check-in and earned ${milestoneNames.join(', ')}.`,
+        };
+        showMessage(message, `Weight check-in saved. Achievement unlocked: ${milestoneNames.join(', ')}!`, 'success');
+      } else {
+        showMessage(message, 'Weight check-in saved.', 'success');
+      }
+      await loadProfileStats();
+      await refreshProfileAchievements();
+    } catch (error) {
+      showMessage(message, error.message, 'error');
+    } finally {
+      weightButton.disabled = false;
+    }
+  });
+
+  loadProfileStats();
 
   const achievementContainer = document.getElementById('achievements-content');
-  loadAchievements().then((data) => {
-    renderAchievements(achievementContainer, data.achievements);
+  const streakContainer = document.getElementById('achievement-streaks');
+  const shareComposer = document.getElementById('achievement-share-composer');
+  const shareForm = document.getElementById('achievement-share-form');
+  const shareTitle = document.getElementById('achievement-share-title');
+  const shareContents = document.getElementById('achievement-share-contents');
+  const shareMessage = document.getElementById('achievement-share-message');
+  const shareStatus = document.getElementById('achievement-share-status');
+  const shareButton = document.getElementById('submit-achievement-share');
+
+  const openShareComposer = (achievement) => {
+    shareTitle.value = `I earned the ${achievement.name} achievement!`;
+    shareContents.value = `${achievement.icon} I just earned the ${achievement.name} achievement in WellnessFlow. ${achievement.description}`;
+    showMessage(shareMessage, '');
+    showMessage(shareStatus, '');
+    shareComposer.hidden = false;
+    shareComposer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    shareContents.focus({ preventScroll: true });
+  };
+
+  const refreshProfileAchievements = async () => {
+    const data = await loadAchievements();
+    renderAchievements(achievementContainer, data.achievements, openShareComposer);
+    renderStreaks(data.streaks);
+  };
+
+  document.getElementById('cancel-achievement-share').addEventListener('click', () => {
+    shareForm.reset();
+    shareComposer.hidden = true;
+    showMessage(shareMessage, '');
+  });
+
+  shareForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    shareButton.disabled = true;
+    showMessage(shareMessage, '');
+
+    try {
+      await request('/api/posts', {
+        method: 'POST',
+        body: new FormData(shareForm),
+      });
+      shareForm.reset();
+      shareComposer.hidden = true;
+      showMessage(shareStatus, 'Achievement shared with the community.', 'success');
+    } catch (error) {
+      showMessage(shareMessage, error.message, 'error');
+    } finally {
+      shareButton.disabled = false;
+    }
   });
 
   const followingList = document.getElementById('following-list');
@@ -559,6 +782,27 @@ const initProfilePage = () => {
     });
   };
 
+  const renderStreaks = (streaks = {}) => {
+    const activities = [
+      { key: 'login', label: 'Daily sign-ins', icon: '📅' },
+      { key: 'meal', label: 'Meal logging', icon: '🥗' },
+      { key: 'step_goal', label: 'Daily step goal', icon: '👟' },
+    ];
+    streakContainer.replaceChildren();
+
+    activities.forEach(({ key, label, icon }) => {
+      const card = document.createElement('div');
+      card.className = 'streak-card';
+      const name = document.createElement('strong');
+      name.textContent = `${icon} ${label}`;
+      const count = document.createElement('span');
+      const days = Number(streaks[key]) || 0;
+      count.textContent = `${days} day${days === 1 ? '' : 's'}`;
+      card.append(name, count);
+      streakContainer.append(card);
+    });
+  };
+
   const toggleConnections = (button, list) => {
     const isExpanded = button.getAttribute('aria-expanded') === 'true';
     button.setAttribute('aria-expanded', String(!isExpanded));
@@ -583,6 +827,9 @@ const initProfilePage = () => {
     if (event.key === followUpdateStorageKey(user.id)) loadConnections();
   });
   loadConnections();
+
+  unlockAchievement('profile_visited')
+    .then(refreshProfileAchievements);
 
   document.getElementById('logout-btn')?.addEventListener('click', () => logout(null));
 };

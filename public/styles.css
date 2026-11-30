@@ -277,6 +277,23 @@ select {
   margin-top: 28px;
 }
 
+.profile-stats {
+  margin-top: 28px;
+}
+
+.profile-stats .stat-box small {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.profile-stat-forms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  margin-top: 28px;
+}
+
 .profile-connections {
   margin-top: 28px;
 }
@@ -564,6 +581,27 @@ select {
   gap: 14px;
 }
 
+.achievement-streaks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.streak-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #faf8ff;
+}
+
+.streak-card span {
+  color: var(--muted);
+}
+
 .achievement-card {
   display: flex;
   align-items: center;
@@ -573,6 +611,16 @@ select {
   border: 1px solid var(--border);
   border-radius: 14px;
   background: #faf8ff;
+}
+
+.achievement-card > div {
+  flex: 1;
+}
+
+.achievement-share-btn {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 9px 12px;
 }
 
 .achievement-card.earned {
@@ -615,6 +663,10 @@ select {
   }
 
   .connection-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-stat-forms {
     grid-template-columns: 1fr;
   }
 

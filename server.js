@@ -164,6 +164,38 @@ async function initializeDatabase() {
         UNIQUE (user_id, achievement_key)
       );
 
+      CREATE TABLE IF NOT EXISTS user_activity_days (
+        user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        activity_type VARCHAR(30) NOT NULL CHECK (activity_type IN ('login', 'meal', 'step_goal')),
+        activity_date DATE NOT NULL DEFAULT CURRENT_DATE,
+        PRIMARY KEY (user_id, activity_type, activity_date)
+      );
+
+      CREATE TABLE IF NOT EXISTS step_logs (
+        id SERIAL PRIMARY KEY,
+        user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        logged_on DATE NOT NULL DEFAULT CURRENT_DATE,
+        steps INT NOT NULL CHECK (steps >= 0),
+        UNIQUE (user_id, logged_on)
+      );
+
+      CREATE TABLE IF NOT EXISTS water_logs (
+        id SERIAL PRIMARY KEY,
+        user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        amount_ml INT NOT NULL CHECK (amount_ml > 0),
+        logged_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS weight_logs (
+        id SERIAL PRIMARY KEY,
+        user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        weight_kg NUMERIC(5,2) NOT NULL CHECK (weight_kg > 0),
+        recorded_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_water_logs_user_id ON water_logs (user_id);
+      CREATE INDEX IF NOT EXISTS idx_weight_logs_user_recorded ON weight_logs (user_id, recorded_at, id);
+
       CREATE TABLE IF NOT EXISTS posts (
         id SERIAL PRIMARY KEY,
         user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -215,6 +247,8 @@ async function initializeDatabase() {
         consumed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
 
+      CREATE INDEX IF NOT EXISTS idx_meals_user_id ON meals (user_id);
+
       CREATE TABLE IF NOT EXISTS workout_plans (
         id SERIAL PRIMARY KEY,
         goal_type VARCHAR(100) NOT NULL,
@@ -226,6 +260,13 @@ async function initializeDatabase() {
         notes TEXT
       );
     `);
+
+    await pool.query(
+      `INSERT INTO user_activity_days (user_id, activity_type, activity_date)
+       SELECT DISTINCT user_id, 'meal', consumed_at::date
+       FROM meals
+       ON CONFLICT DO NOTHING`
+    );
 
     const planCheck = await pool.query('SELECT COUNT(*) AS total FROM workout_plans;');
     if (Number(planCheck.rows[0].total) === 0) {
@@ -242,8 +283,7 @@ async function initializeDatabase() {
     await migrateExistingPostPhotos();
     console.log('Database initialized successfully.');
   } catch (error) {
-    console.warn('Database initialization skipped. Ensure PostgreSQL is running and DATABASE_URL is configured.');
-    console.warn(error.message);
+    throw error;
   }
 }
 
@@ -299,7 +339,7 @@ const requireAuthenticatedUser = async (req, res, next) => {
     req.authenticatedUser = result.rows[0];
     next();
   } catch (error) {
-    console.error('Unable to verify user session:', error.message);
+    console.error('Unable to verify user session:', error);
     res.status(500).json({ message: 'Unable to verify your session.' });
   }
 };
@@ -313,10 +353,73 @@ const achievementCatalog = {
   first_meal: { name: 'Nutrition Logger', description: 'Logged your first meal.', icon: '🥗' },
   first_post: { name: 'Conversation Starter', description: 'Shared your first community post.', icon: '💬' },
   daily_visit: { name: 'Daily Visitor', description: 'Visited WellnessFlow today.', icon: '📅' },
+  first_step_goal: { name: 'Step Goal Achieved', description: 'Met your daily step target.', icon: '👟' },
+  login_streak_3: { name: '3-Day Sign-in Streak', description: 'Signed in on 3 consecutive days.', icon: '📆' },
+  login_streak_7: { name: '7-Day Sign-in Streak', description: 'Signed in on 7 consecutive days.', icon: '🗓️' },
+  meal_streak_3: { name: '3-Day Meal Logging Streak', description: 'Logged a meal on 3 consecutive days.', icon: '🥗' },
+  meal_streak_7: { name: '7-Day Meal Logging Streak', description: 'Logged a meal on 7 consecutive days.', icon: '🍽️' },
+  step_goal_streak_3: { name: '3-Day Step Goal Streak', description: 'Met your daily step target 3 days in a row.', icon: '🚶' },
+  step_goal_streak_7: { name: '7-Day Step Goal Streak', description: 'Met your daily step target 7 days in a row.', icon: '🏃' },
+};
+
+const parseWeightLossMilestone = (achievementKey) => {
+  const match = /^weight_lost_(\d+)$/.exec(achievementKey);
+  if (!match) return null;
+
+  const pounds = Number(match[1]);
+  return pounds === 10 || (pounds >= 25 && (pounds - 25) % 25 === 0) ? pounds : null;
+};
+
+const getAchievementDefinition = (achievementKey) => {
+  const pounds = parseWeightLossMilestone(achievementKey);
+  if (pounds !== null) {
+    return {
+      name: `${pounds} lb Lost`,
+      description: `Lost ${pounds} pounds compared with your first weight check-in.`,
+      icon: '⚖️',
+    };
+  }
+  return achievementCatalog[achievementKey] || null;
+};
+
+const getNextWeightLossMilestone = (earnedMilestones) => {
+  const highestEarned = Math.max(0, ...earnedMilestones);
+  if (highestEarned < 10) return 10;
+  if (highestEarned === 10) return 25;
+  return highestEarned + 25;
+};
+
+const getWeightLossMilestonesReached = (weightLossLbs) => {
+  if (weightLossLbs < 10) return [];
+  const milestones = [10];
+  for (let pounds = 25; pounds <= weightLossLbs; pounds += 25) {
+    milestones.push(pounds);
+  }
+  return milestones;
+};
+
+const getWeightSummary = async (userId) => {
+  const result = await pool.query(
+    `SELECT COUNT(*)::int AS weight_checkins,
+            (SELECT weight_kg FROM weight_logs WHERE user_id = $1 ORDER BY recorded_at, id LIMIT 1) AS first_weight_kg,
+            (SELECT weight_kg FROM weight_logs WHERE user_id = $1 ORDER BY recorded_at DESC, id DESC LIMIT 1) AS latest_weight_kg
+     FROM weight_logs
+     WHERE user_id = $1`,
+    [userId]
+  );
+  const summary = result.rows[0];
+  const weightChangeLbs = summary.weight_checkins < 2
+    ? null
+    : Math.round(
+      (Number(summary.first_weight_kg) - Number(summary.latest_weight_kg)) * 2.20462262185 * 100
+    ) / 100;
+
+  return { weight_checkins: summary.weight_checkins, weight_change_lbs: weightChangeLbs };
 };
 
 const unlockAchievement = async (userId, achievementKey) => {
-  if (!achievementCatalog[achievementKey]) return null;
+  const badge = getAchievementDefinition(achievementKey);
+  if (!badge) return null;
 
   const result = await pool.query(
     `INSERT INTO achievements (user_id, achievement_key)
@@ -327,7 +430,60 @@ const unlockAchievement = async (userId, achievementKey) => {
   );
 
   if (result.rows.length === 0) return null;
-  return { ...achievementCatalog[achievementKey], key: achievementKey, earned_at: result.rows[0].earned_at };
+  return { ...badge, key: achievementKey, earned_at: result.rows[0].earned_at };
+};
+
+const getCurrentStreak = async (userId, activityType) => {
+  const result = await pool.query(
+    `SELECT activity_date::text AS activity_date, CURRENT_DATE::text AS today
+     FROM user_activity_days
+     WHERE user_id = $1 AND activity_type = $2
+     ORDER BY activity_date DESC`,
+    [userId, activityType]
+  );
+  if (result.rows.length === 0) return 0;
+
+  const today = result.rows[0].today;
+  const yesterdayDate = new Date(`${today}T00:00:00.000Z`);
+  yesterdayDate.setUTCDate(yesterdayDate.getUTCDate() - 1);
+  const yesterday = yesterdayDate.toISOString().slice(0, 10);
+  let expectedDate = result.rows[0].activity_date;
+  if (expectedDate !== today && expectedDate !== yesterday) return 0;
+
+  let streak = 0;
+  for (const row of result.rows) {
+    if (row.activity_date !== expectedDate) break;
+    streak += 1;
+    const previousDate = new Date(`${expectedDate}T00:00:00.000Z`);
+    previousDate.setUTCDate(previousDate.getUTCDate() - 1);
+    expectedDate = previousDate.toISOString().slice(0, 10);
+  }
+  return streak;
+};
+
+const recordActivityDay = async (userId, activityType) => {
+  await pool.query(
+    `INSERT INTO user_activity_days (user_id, activity_type, activity_date)
+     VALUES ($1, $2, CURRENT_DATE)
+     ON CONFLICT DO NOTHING`,
+    [userId, activityType]
+  );
+
+  const currentStreak = await getCurrentStreak(userId, activityType);
+  const unlocked = [];
+  const achievementPrefix = {
+    login: 'login_streak',
+    meal: 'meal_streak',
+    step_goal: 'step_goal_streak',
+  }[activityType];
+
+  for (const milestone of [3, 7]) {
+    if (currentStreak < milestone) continue;
+    const achievement = await unlockAchievement(userId, `${achievementPrefix}_${milestone}`);
+    if (achievement) unlocked.push(achievement);
+  }
+
+  return { currentStreak, unlocked };
 };
 
 app.get('/api/achievements', requireAuthenticatedUser, async (req, res) => {
@@ -341,17 +497,137 @@ app.get('/api/achievements', requireAuthenticatedUser, async (req, res) => {
     );
 
     const earnedKeys = new Set(result.rows.map((achievement) => achievement.achievement_key));
+    const [loginStreak, mealStreak, stepGoalStreak, weightSummary] = await Promise.all([
+      getCurrentStreak(req.authenticatedUser.id, 'login'),
+      getCurrentStreak(req.authenticatedUser.id, 'meal'),
+      getCurrentStreak(req.authenticatedUser.id, 'step_goal'),
+      getWeightSummary(req.authenticatedUser.id),
+    ]);
     const achievements = Object.entries(achievementCatalog).map(([key, badge]) => ({
       ...badge,
       key,
       earned: earnedKeys.has(key),
       earned_at: result.rows.find((achievement) => achievement.achievement_key === key)?.earned_at || null,
     }));
+    const earnedWeightMilestones = [...earnedKeys]
+      .map(parseWeightLossMilestone)
+      .filter((pounds) => pounds !== null);
+    const weightMilestones = new Set([
+      ...earnedWeightMilestones,
+      getNextWeightLossMilestone(earnedWeightMilestones),
+    ]);
+    const weightAchievements = [...weightMilestones]
+      .sort((left, right) => left - right)
+      .map((pounds) => {
+        const key = `weight_lost_${pounds}`;
+        const badge = getAchievementDefinition(key);
+        const earnedRecord = result.rows.find((achievement) => achievement.achievement_key === key);
+        return {
+          ...badge,
+          key,
+          earned: earnedKeys.has(key),
+          earned_at: earnedRecord?.earned_at || null,
+        };
+      });
 
-    res.json({ achievements, earnedCount: earnedKeys.size });
+    res.json({
+      achievements: [...achievements, ...weightAchievements],
+      earnedCount: earnedKeys.size,
+      streaks: { login: loginStreak, meal: mealStreak, step_goal: stepGoalStreak },
+    });
   } catch (error) {
     console.error('Unable to load achievements:', error.message);
     res.status(500).json({ message: 'Unable to load achievements.' });
+  }
+});
+
+app.get('/api/stats/me', requireAuthenticatedUser, async (req, res) => {
+  try {
+    const [result, weightSummary] = await Promise.all([
+      pool.query(
+      `SELECT
+         (SELECT COALESCE(SUM(steps), 0)::text FROM step_logs WHERE user_id = $1) AS total_steps,
+         (SELECT COUNT(*)::int FROM meals WHERE user_id = $1) AS meals_logged,
+         (SELECT COALESCE(SUM(amount_ml), 0)::text FROM water_logs WHERE user_id = $1) AS total_water_ml`,
+        [req.authenticatedUser.id]
+      ),
+      getWeightSummary(req.authenticatedUser.id),
+    ]);
+    const stats = result.rows[0];
+
+    res.set('Cache-Control', 'private, no-store');
+    res.json({
+      total_steps: Number(stats.total_steps),
+      meals_logged: stats.meals_logged,
+      water_liters: Number(stats.total_water_ml) / 1000,
+      weight_checkins: weightSummary.weight_checkins,
+      weight_change_lbs: weightSummary.weight_change_lbs,
+    });
+  } catch (error) {
+    console.error('Unable to load user stats:', error.message);
+    res.status(500).json({ message: 'Unable to load your stats.' });
+  }
+});
+
+app.post('/api/water', requireAuthenticatedUser, async (req, res) => {
+  const amountLiters = req.body.amount_liters;
+  if (typeof amountLiters !== 'number' || !Number.isFinite(amountLiters) ||
+      amountLiters <= 0 || amountLiters > 20) {
+    return res.status(400).json({ message: 'Enter a water amount greater than 0 and no more than 20 liters.' });
+  }
+
+  const amountMl = Math.round(amountLiters * 1000);
+  if (amountMl <= 0) {
+    return res.status(400).json({ message: 'Water amount must be at least 1 milliliter.' });
+  }
+
+  try {
+    const result = await pool.query(
+      'INSERT INTO water_logs (user_id, amount_ml) VALUES ($1, $2) RETURNING id, amount_ml, logged_at',
+      [req.authenticatedUser.id, amountMl]
+    );
+    res.status(201).json({
+      message: 'Water entry saved.',
+      water: { ...result.rows[0], amount_liters: amountMl / 1000 },
+    });
+  } catch (error) {
+    console.error('Unable to save water entry:', error.message);
+    res.status(500).json({ message: 'Unable to save your water entry.' });
+  }
+});
+
+app.post('/api/weight', requireAuthenticatedUser, async (req, res) => {
+  const weightLbs = req.body.weight_lbs;
+  if (typeof weightLbs !== 'number' || !Number.isFinite(weightLbs) || weightLbs < 1 || weightLbs > 1100) {
+    return res.status(400).json({ message: 'Enter a weight between 1 and 1,100 lb.' });
+  }
+
+  try {
+    const weightKg = weightLbs / 2.20462262185;
+    const result = await pool.query(
+      'INSERT INTO weight_logs (user_id, weight_kg) VALUES ($1, $2) RETURNING id, weight_kg, recorded_at',
+      [req.authenticatedUser.id, weightKg]
+    );
+    const weightSummary = await getWeightSummary(req.authenticatedUser.id);
+    const newlyEarned = [];
+    for (const pounds of getWeightLossMilestonesReached(weightSummary.weight_change_lbs || 0)) {
+      const achievement = await unlockAchievement(req.authenticatedUser.id, `weight_lost_${pounds}`);
+      if (achievement) newlyEarned.push(achievement);
+    }
+
+    res.status(201).json({
+      message: 'Weight check-in saved.',
+      check_in: {
+        id: result.rows[0].id,
+        weight_lbs: weightLbs,
+        recorded_at: result.rows[0].recorded_at,
+      },
+      weight_change_lbs: weightSummary.weight_change_lbs,
+      newly_earned: newlyEarned,
+    });
+  } catch (error) {
+    console.error('Unable to save weight check-in:', error.message);
+    res.status(500).json({ message: 'Unable to save your weight check-in.' });
   }
 });
 
@@ -864,6 +1140,7 @@ app.post('/api/users', async (req, res) => {
       [name, email, password, weight_kg || null, height_cm || null, goal_type || null, fitness_level || null]
     );
 
+    await recordActivityDay(result.rows[0].id, 'login');
     await createUserSession(result.rows[0].id, res);
     await unlockAchievement(result.rows[0].id, 'account_created');
     await unlockAchievement(result.rows[0].id, 'daily_visit');
@@ -890,6 +1167,7 @@ app.post('/api/login', async (req, res) => {
       return res.status(401).json({ message: 'Invalid email or password.' });
     }
 
+    await recordActivityDay(result.rows[0].id, 'login');
     await createUserSession(result.rows[0].id, res);
     await unlockAchievement(result.rows[0].id, 'daily_visit');
     res.json({ message: 'Login successful.', user: result.rows[0] });
@@ -899,11 +1177,18 @@ app.post('/api/login', async (req, res) => {
 });
 
 // User goals and meal tracking routes
-app.post('/api/goals', async (req, res) => {
-  const { user_id, title, description, goal_type, equipment, fitness_level, target_weight, daily_steps } = req.body;
+app.post('/api/goals', requireAuthenticatedUser, async (req, res) => {
+  const { title, description, goal_type, equipment, fitness_level, target_weight, daily_steps } = req.body;
+  const dailyStepsTarget = daily_steps === undefined || daily_steps === null || daily_steps === ''
+    ? null
+    : Number(daily_steps);
 
-  if (!user_id || !title) {
-    return res.status(400).json({ message: 'User ID and goal title are required.' });
+  if (typeof title !== 'string' || !title.trim()) {
+    return res.status(400).json({ message: 'A goal title is required.' });
+  }
+  if (dailyStepsTarget !== null &&
+      (!Number.isSafeInteger(dailyStepsTarget) || dailyStepsTarget <= 0 || dailyStepsTarget > 200000)) {
+    return res.status(400).json({ message: 'Daily step targets must be between 1 and 200,000.' });
   }
 
   try {
@@ -911,13 +1196,75 @@ app.post('/api/goals', async (req, res) => {
       `INSERT INTO goals (user_id, title, description, goal_type, equipment, fitness_level, target_weight, daily_steps)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING *;`,
-      [user_id, title, description || '', goal_type || null, equipment || null, fitness_level || null, target_weight || null, daily_steps || null]
+      [
+        req.authenticatedUser.id,
+        title.trim(),
+        description || '',
+        goal_type || null,
+        equipment || null,
+        fitness_level || null,
+        target_weight || null,
+        dailyStepsTarget,
+      ]
     );
 
-    await unlockAchievement(Number(user_id), 'first_goal');
+    await unlockAchievement(req.authenticatedUser.id, 'first_goal');
     res.status(201).json({ message: 'Goal saved successfully.', goal: result.rows[0] });
   } catch (error) {
     res.status(500).json({ message: 'Failed to save goal.', error: error.message });
+  }
+});
+
+app.post('/api/steps', requireAuthenticatedUser, async (req, res) => {
+  const steps = req.body.steps;
+  if (!Number.isSafeInteger(steps) || steps < 0 || steps > 200000) {
+    return res.status(400).json({ message: 'Enter a whole number of steps between 0 and 200,000.' });
+  }
+
+  const userId = req.authenticatedUser.id;
+  try {
+    const goalResult = await pool.query(
+      `SELECT daily_steps
+       FROM goals
+      WHERE user_id = $1 AND daily_steps BETWEEN 1 AND 200000
+       ORDER BY created_at DESC, id DESC
+       LIMIT 1`,
+      [userId]
+    );
+    if (goalResult.rows.length === 0) {
+      return res.status(400).json({ message: 'Set a daily step target before logging your steps.' });
+    }
+
+    const targetSteps = Number(goalResult.rows[0].daily_steps);
+    await pool.query(
+      `INSERT INTO step_logs (user_id, logged_on, steps)
+       VALUES ($1, CURRENT_DATE, $2)
+       ON CONFLICT (user_id, logged_on)
+       DO UPDATE SET steps = EXCLUDED.steps`,
+      [userId, steps]
+    );
+
+    let currentStreak = await getCurrentStreak(userId, 'step_goal');
+    let newlyEarned = [];
+    const metGoal = steps >= targetSteps;
+    if (metGoal) {
+      const firstStepGoal = await unlockAchievement(userId, 'first_step_goal');
+      const streakResult = await recordActivityDay(userId, 'step_goal');
+      currentStreak = streakResult.currentStreak;
+      newlyEarned = [...(firstStepGoal ? [firstStepGoal] : []), ...streakResult.unlocked];
+    }
+
+    res.json({
+      message: metGoal ? 'You met your daily step target!' : 'Today’s step count was saved.',
+      steps,
+      target_steps: targetSteps,
+      met_goal: metGoal,
+      current_streak: currentStreak,
+      newly_earned: newlyEarned,
+    });
+  } catch (error) {
+    console.error('Unable to save daily steps:', error.message);
+    res.status(500).json({ message: 'Unable to save today’s steps.' });
   }
 });
 
@@ -930,11 +1277,11 @@ app.get('/api/goals/:userId', async (req, res) => {
   }
 });
 
-app.post('/api/meals', async (req, res) => {
-  const { user_id, meal_name, meal_type, calories, protein_g, carbs_g, fats_g } = req.body;
+app.post('/api/meals', requireAuthenticatedUser, async (req, res) => {
+  const { meal_name, meal_type, calories, protein_g, carbs_g, fats_g } = req.body;
 
-  if (!user_id || !meal_name || !meal_type || !calories) {
-    return res.status(400).json({ message: 'User ID, meal name, meal type, and calories are required.' });
+  if (!meal_name || !meal_type || !calories) {
+    return res.status(400).json({ message: 'Meal name, meal type, and calories are required.' });
   }
 
   try {
@@ -942,10 +1289,19 @@ app.post('/api/meals', async (req, res) => {
       `INSERT INTO meals (user_id, meal_name, meal_type, calories, protein_g, carbs_g, fats_g)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING *;`,
-      [user_id, meal_name, meal_type, calories, protein_g || 0, carbs_g || 0, fats_g || 0]
+      [
+        req.authenticatedUser.id,
+        meal_name,
+        meal_type,
+        calories,
+        protein_g || 0,
+        carbs_g || 0,
+        fats_g || 0,
+      ]
     );
 
-    await unlockAchievement(Number(user_id), 'first_meal');
+    await unlockAchievement(req.authenticatedUser.id, 'first_meal');
+    await recordActivityDay(req.authenticatedUser.id, 'meal');
     res.status(201).json({ message: 'Meal saved successfully.', meal: result.rows[0] });
   } catch (error) {
     res.status(500).json({ message: 'Failed to save meal.', error: error.message });
@@ -966,4 +1322,7 @@ initializeDatabase().then(() => {
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
+}).catch((error) => {
+  console.error('Database initialization failed; server was not started:', error);
+  process.exitCode = 1;
 });
