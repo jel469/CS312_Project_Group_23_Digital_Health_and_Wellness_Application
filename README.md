@@ -5,6 +5,22 @@ This project is for a digital health and wellness web application that currently
 - An Express.js API to save users, goals, and meals
 - A community feed where signed-in users can create posts and attach photos/videos
 - A PostgreSQL schema for personalized fitness data
+- Achievements for sign-in, meal-logging, and daily-step-goal streaks
+
+Sign-in and meal-logging streaks count consecutive PostgreSQL calendar dates with
+at least one sign-in or meal logged. Step-goal streaks count consecutive dates
+when the user's logged steps meet their latest daily-step target. Three-day and
+seven-day streaks award achievements. To track steps, set a daily step target
+from the dashboard, then use **Log today’s steps**. Current streaks and earned
+achievements appear on the profile.
+
+The profile also shows lifetime totals for steps and meals, water logged in
+liters, and weight change in pounds. Log water entries in liters and weight
+check-ins in pounds from the profile. Weight change compares the first
+check-in with the latest; it is shown after at least two check-ins. Losing 10
+lb, then 25 lb and each additional 25 lb unlocks a weight-loss badge. After
+meeting a daily step target or unlocking a weight-loss badge, users can open a
+pre-filled community post and edit it before sharing.
 
 ## Quick start
 
@@ -29,11 +45,12 @@ Deployments must use persistent storage for `storage/` or replace it with privat
 object storage. User sessions are stored in PostgreSQL and sent in an HttpOnly
 cookie.
 
-The community feed can show recent posts, the signed-in user's own posts, or
-recommended posts. Recommendations currently rank posts from users with a
-matching fitness goal or fitness level recorded in their profile or latest
-saved goal, newest first. The Friends' posts option is a placeholder until
-friend connections are implemented.
+The community feed can show recent posts, the signed-in user's own posts, posts
+from people they follow, or recommended posts. Use Find people to search
+community members and follow or unfollow them. Follows are one-way; a user must
+follow you back separately to create a mutual connection. Recommendations rank
+posts from users with a matching fitness goal or fitness level recorded in their
+profile or latest saved goal, newest first.
 
 ## Database setup
 

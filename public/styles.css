@@ -277,6 +277,70 @@ select {
   margin-top: 28px;
 }
 
+.profile-stats {
+  margin-top: 28px;
+}
+
+.profile-stats .stat-box small {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+.profile-stat-forms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px;
+  margin-top: 28px;
+}
+
+.profile-connections {
+  margin-top: 28px;
+}
+
+.profile-connections h2,
+.profile-connections h3 {
+  margin-top: 0;
+}
+
+.connection-toggle {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  padding: 10px 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 1.1rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.connection-toggle strong {
+  color: var(--primary);
+}
+
+.connection-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.connection-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connection-list li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
 .form-title {
   margin-top: 0;
   margin-bottom: 18px;
@@ -335,6 +399,62 @@ select {
 
 .post-composer {
   margin-bottom: 24px;
+}
+
+.community-people {
+  margin-bottom: 24px;
+}
+
+.community-people h2 {
+  margin-top: 0;
+}
+
+.user-search-form,
+.user-search-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.user-search-form {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.user-search-controls {
+  display: flex;
+  gap: 10px;
+}
+
+.user-search-controls input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: #fbfdff;
+  color: var(--text);
+  font: inherit;
+}
+
+.user-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.user-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+}
+
+.user-follower-count {
+  flex: 1;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .post-feed-controls {
@@ -410,6 +530,10 @@ select {
   font-size: 0.9rem;
 }
 
+.post-author-actions {
+  margin: -8px 0 16px;
+}
+
 .community-post .post-contents {
   line-height: 1.6;
   white-space: pre-wrap;
@@ -457,6 +581,27 @@ select {
   gap: 14px;
 }
 
+.achievement-streaks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.streak-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #faf8ff;
+}
+
+.streak-card span {
+  color: var(--muted);
+}
+
 .achievement-card {
   display: flex;
   align-items: center;
@@ -466,6 +611,16 @@ select {
   border: 1px solid var(--border);
   border-radius: 14px;
   background: #faf8ff;
+}
+
+.achievement-card > div {
+  flex: 1;
+}
+
+.achievement-share-btn {
+  flex: 0 0 auto;
+  margin-left: auto;
+  padding: 9px 12px;
 }
 
 .achievement-card.earned {
@@ -504,6 +659,14 @@ select {
   .auth-shell,
   .hero,
   .section-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .connection-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-stat-forms {
     grid-template-columns: 1fr;
   }
 

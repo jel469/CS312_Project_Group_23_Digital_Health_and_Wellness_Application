@@ -94,7 +94,7 @@
                 </label>
 
                 <label>
-                  Daily steps
+                  Daily step target
                   <input type="number" id="goal-steps" min="0" placeholder="8000" />
                 </label>
               </div>
@@ -107,6 +107,18 @@
               <button type="submit" class="primary-btn">Save goal</button>
             </form>
             <p id="goal-message" class="message" aria-live="polite"></p>
+            <h3>Log today’s steps</h3>
+            <form id="steps-form" class="goal-form">
+              <label>
+                Steps walked today
+                <input type="number" id="steps-today" min="0" max="200000" step="1" required />
+              </label>
+              <button type="submit" class="secondary-btn">Save steps</button>
+            </form>
+            <p id="steps-message" class="message" aria-live="polite"></p>
+            <button class="secondary-btn" id="share-steps-target" type="button" hidden>
+              Create a post about this target
+            </button>
           </div>
 
           <div class="card">
