@@ -11,9 +11,9 @@
       <header class="topbar">
         <div class="brand">WellnessFlow</div>
         <nav class="nav">
-          <a href="#">Dashboard</a>
-          <a href="#">Workouts</a>
-          <a href="#">Nutrition</a>
+          <a href="/">Dashboard</a>
+          <a href="/workouts">Workouts</a>
+          <a href="/nutrition">Nutrition</a>
           <a href="/community.html">Community</a>
           <a href="/profile.html">Profile</a>
           <button class="logout-btn" id="logout-btn" type="button">Log out</button>
@@ -94,7 +94,7 @@
                 </label>
 
                 <label>
-                  Daily step target
+                  Daily steps
                   <input type="number" id="goal-steps" min="0" placeholder="8000" />
                 </label>
               </div>
@@ -107,18 +107,6 @@
               <button type="submit" class="primary-btn">Save goal</button>
             </form>
             <p id="goal-message" class="message" aria-live="polite"></p>
-            <h3>Log today’s steps</h3>
-            <form id="steps-form" class="goal-form">
-              <label>
-                Steps walked today
-                <input type="number" id="steps-today" min="0" max="200000" step="1" required />
-              </label>
-              <button type="submit" class="secondary-btn">Save steps</button>
-            </form>
-            <p id="steps-message" class="message" aria-live="polite"></p>
-            <button class="secondary-btn" id="share-steps-target" type="button" hidden>
-              Create a post about this target
-            </button>
           </div>
 
           <div class="card">
