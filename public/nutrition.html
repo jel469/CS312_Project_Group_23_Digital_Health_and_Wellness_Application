@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WellnessFlow - Nutrition</title>
+
+  <link rel="stylesheet" href="styles.css">
+
+  <style>
+    .user-badge {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+    }
+
+    .avatar-circle {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 2px solid var(--primary);
+      display: grid;
+      place-items: center;
+      font-size: 25px;
+    }
+
+    .balance-banner {
+      background: linear-gradient(180deg, #faf6ff, #f2ebff);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin: 18px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .balance-number {
+      font-size: 2.2rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: #ede6ff;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      width: 0%;
+      transition: width 0.25s ease;
+    }
+
+    .nutrition-groups-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(240px, 1fr));
+      gap: 24px;
+      margin-top: 28px;
+    }
+
+    @media (max-width: 900px) {
+      .nutrition-groups-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+
+    <!-- TOP NAVIGATION BAR -->
+    <header class="topbar">
+      <div class="brand">Nutrition</div>
+
+      <nav class="nav">
+        <a href="dashboard.html">Dashboard</a>
+        <a href="workouts.html">Workouts</a>
+        <a href="nutrition.html">Nutrition</a>
+        <a href="profile.html">Profile</a>
+
+        <div class="user-badge">
+          <span id="user-greeting">Hello User!</span>
+          <!-- Replace with user's name & profile picture when backend auth is hooked up -->
+          <div class="avatar-circle" id="user-avatar" title="User Profile Picture">
+            &#128100;
+          </div>
+        </div>
+
+        <!-- BACKEND NOTE: Connect to logout route-->
+        <button class="logout-btn" id="logout-btn" type="button">Log out</button>
+      </nav>
+    </header>
+
+    <!-- MAIN CONTENT-->
+    <main>
+
+      <!--CALORIE GAIN / DEFICIT TRACKER-->
+      <section class="hero">
+
+        <!--LEFT CARD: calorie balance vs workouts -->
+        <div class="card">
+          <p class="eyebrow">Daily Energy Balance</p>
+          <h2 class="form-title">Calorie Gain / Deficit Tracker</h2>
+          <p style="color: var(--muted); margin-top: 0;">
+            Compare calories eaten today against your base daily goal and calories burned from workouts.
+          </p>
+
+          <!-- Net Gain / Deficit Box -->
+          <div class="balance-banner">
+            <div>
+              <span class="stat-label" style="margin-bottom: 4px;">Net Calorie Status</span>
+              <div class="balance-number" id="net-calorie-display">0 kcal</div>
+            </div>
+            <span class="message" id="deficit-status-label" style="margin: 0;">
+              Log food or adjust your base goal to see your surplus/deficit
+            </span>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat-box">
+              <span class="stat-label">Calories Eaten</span>
+              <!-- BACKEND NOTE: add from GET /api/nutrition/today -->
+              <span class="stat-value" id="stat-eaten">0 kcal</span>
+            </div>
+
+            <div class="stat-box">
+              <span class="stat-label">Workout Calories Burned</span>
+              <!-- BACKEND NOTE: Pull burned calories from GET -->
+              <span class="stat-value" id="stat-burned">0 kcal</span>
+            </div>
+
+            <div class="stat-box">
+              <span class="stat-label">Base Daily Target</span>
+              <!-- BACKEND NOTE: Pull user's daily calorie goal from GET-->
+              <span class="stat-value" id="stat-base-goal">2,000 kcal</span>
+            </div>
+
+            <div class="stat-box">
+              <span class="stat-label">Total Burned (Base + Workouts)</span>
+              <span class="stat-value" id="stat-total-expenditure">2,000 kcal</span>
+            </div>
+          </div>
+        </div>
+
+        <!--RIGHT CARD: quick calorie and workout comparison input -->
+        <div class="card">
+          <p class="eyebrow">Quick Update</p>
+          <h2 class="form-title">Update Today's Calories</h2>
+
+          <form class="meal-form" id="quick-calorie-form">
+            <label for="quick-eaten-input">
+              Add Eaten Calories (kcal)
+              <input
+                type="number"
+                id="quick-eaten-input"
+                placeholder="e.g., 550"
+                min="0"
+              />
+            </label>
+
+            <label for="workout-burn-input">
+              Workout Calories Burned Today (kcal)
+              <!-- BACKEND NOTE: autofill this input from workouts backend data-->
+              <input
+                type="number"
+                id="workout-burn-input"
+                placeholder="e.g., 300"
+                min="0"
+                value="0"
+              />
+            </label>
+
+            <label for="base-goal-input">
+              Base Daily Calorie Target (kcal)
+              <input
+                type="number"
+                id="base-goal-input"
+                value="2000"
+                min="500"
+              />
+            </label>
+
+            <button type="submit" class="primary-btn">Recalculate Gain / Deficit</button>
+            <p class="message" id="calorie-update-message"></p>
+          </form>
+        </div>
+
+      </section>
+
+      <!-- SMALLER SECTIONS: tracking for other nutrition groups -->
+      <section class="nutrition-groups-grid">
+
+        <!-- GROUP 1: MACRONUTRIENTS-->
+        <div class="card">
+          <p class="eyebrow">Nutrition Group</p>
+          <h2 class="form-title">Macronutrients</h2>
+
+          <div class="summary-card">
+            <span><strong>Protein</strong></span>
+            <span id="macro-protein-text">0g / 150g</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="bar-protein"></div></div>
+
+          <div class="summary-card">
+            <span><strong>Carbs</strong></span>
+            <span id="macro-carbs-text">0g / 225g</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="bar-carbs"></div></div>
+
+          <div class="summary-card">
+            <span><strong>Fats</strong></span>
+            <span id="macro-fats-text">0g / 65g</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" id="bar-fats"></div></div>
+        </div>
+
+        <!-- GROUP 2: water-->
+        <div class="card">
+          <p class="eyebrow">Nutrition Group</p>
+          <h2 class="form-title">Hydration</h2>
+          <p style="color: var(--muted); margin-top: 0;">
+            Track daily water intake toward your 8 cup target.
+          </p>
+
+          <div class="stat-box" style="text-align: center; margin: 16px 0;">
+            <span class="stat-label">Water Logged Today</span>
+            <!-- BACKEND NOTE: Save/load cup count via POST/GET-->
+            <span class="stat-value" id="water-count-display">0 / 8 cups</span>
+            <div class="progress-track"><div class="progress-fill" id="bar-water"></div></div>
+          </div>
+
+          <div class="hero-actions" style="justify-content: center;">
+            <button class="primary-btn" id="add-water-btn" type="button" style="margin-top: 0;">
+              +1 Cup (250ml)
+            </button>
+            <button class="secondary-btn" id="reset-water-btn" type="button">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- GROUP 3: MICRONUTRIENTS & FOOD GROUPS -->
+        <div class="card">
+          <p class="eyebrow">Nutrition Group</p>
+          <h2 class="form-title">Daily Food Groups</h2>
+          <p style="color: var(--muted); margin-top: 0;">
+            Check off core food groups hit today:
+          </p>
+
+          <!-- BACKEND NOTE: Save daily checklist states to GET/POST-->
+          <div class="meal-form">
+            <label style="flex-direction: row; align-items: center; cursor: pointer;">
+              <input type="checkbox" id="group-veggies" />
+              Vegetables &amp; Greens (3+ servings)
+            </label>
+
+            <label style="flex-direction: row; align-items: center; cursor: pointer;">
+              <input type="checkbox" id="group-fruits" />
+              Fruits (2+ servings)
+            </label>
+
+            <label style="flex-direction: row; align-items: center; cursor: pointer;">
+              <input type="checkbox" id="group-grains" />
+              Whole Grains &amp; Fiber
+            </label>
+
+            <label style="flex-direction: row; align-items: center; cursor: pointer;">
+              <input type="checkbox" id="group-lean-protein" />
+              Lean Protein / Dairy
+            </label>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- BOTTOM ROW: meal logging-->
+      <section class="section-grid">
+
+        <!-- LEFT CARD: detailed meal logging -->
+        <div class="card">
+          <p class="eyebrow">Meal Entry</p>
+          <h2 class="form-title">Log Today's Meal</h2>
+
+          <!-- BACKEND NOTE: Submit meal data to POST-->
+          <form class="meal-form" id="detailed-meal-form">
+            <label for="meal-name">
+              Meal Name
+              <input
+                type="text"
+                id="meal-name"
+                name="mealName"
+                placeholder="e.g., Chicken Rice Bowl"
+                required
+              />
+            </label>
+
+            <div class="form-row">
+              <label for="meal-type">
+                Meal Type
+                <select id="meal-type" name="mealType">
+                  <option value="Breakfast">Breakfast</option>
+                  <option value="Lunch">Lunch</option>
+                  <option value="Dinner">Dinner</option>
+                  <option value="Snack">Snack</option>
+                </select>
+              </label>
+
+              <label for="meal-calories">
+                Calories (kcal)
+                <input
+                  type="number"
+                  id="meal-calories"
+                  name="calories"
+                  placeholder="450"
+                  min="0"
+                  required
+                />
+              </label>
+            </div>
+
+            <div class="form-row">
+              <label for="meal-protein">
+                Protein (g)
+                <input type="number" id="meal-protein" name="protein" placeholder="32" min="0" />
+              </label>
+
+              <label for="meal-carbs">
+                Carbs (g)
+                <input type="number" id="meal-carbs" name="carbs" placeholder="45" min="0" />
+              </label>
+            </div>
+
+            <label for="meal-fats">
+              Fats (g)
+              <input type="number" id="meal-fats" name="fats" placeholder="15" min="0" />
+            </label>
+
+            <button type="submit" class="primary-btn">Save Meal</button>
+            <p class="message" id="meal-form-message"></p>
+          </form>
+        </div>
+
+        <!-- RIGHT CARD: todays meal logs -->
+        <div class="card">
+          <p class="eyebrow">History</p>
+          <h2 class="form-title">Today's Meal Logs</h2>
+
+          <!-- BACKEND NOTE: Fetch user's logged meals from GET -->
+          <div id="meal-history-list">
+            <p style="color: var(--muted); line-height: 1.6;" id="empty-meals-message">
+              No meals logged yet today. Add calories above or log a detailed meal on the left!
+            </p>
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+  </div>
+
+
+</body>
+</html>
