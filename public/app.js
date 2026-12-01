@@ -35,6 +35,7 @@ const logout = async (messageElement) => {
   }
 };
 
+// -------------------------------------------- Achievements
 const unlockAchievement = async (key) => {
   try {
     const result = await request('/api/achievements/unlock', {
@@ -91,6 +92,8 @@ const renderAchievements = (container, achievements, onShare) => {
     container.append(item);
   });
 };
+
+//-------------------------------------------------Achievement End
 
 const request = async (url, options = {}) => {
   const response = await fetch(url, {
@@ -256,6 +259,8 @@ const initHomePage = () => {
     }
   });
 
+
+  //------------------------------------------Step Goals and Acheivements
   stepsForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const message = document.getElementById('steps-message');
@@ -288,6 +293,8 @@ const initHomePage = () => {
   });
 
 };
+
+//---------------------------------------- Step Goal End
 
 // Community feed behavior 
 const initCommunityPage = () => {
@@ -324,6 +331,7 @@ const initCommunityPage = () => {
     showMessage(feedMessage, isFollowing ? 'You unfollowed this user.' : 'You are now following this user.', 'success');
   };
 
+  //-------------------------------------------- Following Begin
   const createFollowButton = (targetUserId, isFollowing) => {
     const button = document.createElement('button');
     button.className = 'secondary-btn';
@@ -379,6 +387,8 @@ const initCommunityPage = () => {
       showMessage(message, '');
     }
   };
+
+//------------------------------------------- Following End
 
   toggleButton.addEventListener('click', () => setComposerOpen(composer.hidden));
   document.getElementById('cancel-post').addEventListener('click', () => setComposerOpen(false));
