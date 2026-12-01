@@ -296,7 +296,11 @@ const requireAuthenticatedUser = async (req, res, next) => {
   }
 };
 
+<<<<<<< HEAD
 // ------------------------------------------------------------------------ Achievement catalog mainbase. Badge metadata can be further expanded w/o changing the database table
+=======
+// -------------------------------------------------------- Achievement Start
+>>>>>>> 9558c6c85552fadb17d7c6c3020d3ea1275208f2
 const achievementCatalog = {
   account_created: { name: 'Wellness Starter', description: 'Created your account.', icon: '🌱' },
   profile_visited: { name: 'Getting to Know You', description: 'Opened your profile page.', icon: '👤' },
@@ -366,7 +370,12 @@ app.post('/api/achievements/unlock', requireAuthenticatedUser, async (req, res) 
   }
 });
 
+<<<<<<< HEAD
 // -----------------------------------------------------Achievement End 
+=======
+// ------------------------------------------------------------- Achievement End
+
+>>>>>>> 9558c6c85552fadb17d7c6c3020d3ea1275208f2
 app.get('/api/health', async (req, res) => {
   try {
     const result = await pool.query('SELECT NOW() AS current_time');
