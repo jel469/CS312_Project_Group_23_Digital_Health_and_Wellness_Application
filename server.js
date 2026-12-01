@@ -296,7 +296,7 @@ const requireAuthenticatedUser = async (req, res, next) => {
   }
 };
 
-// Achievement catalog mainbase. Badge metadata can be further expanded w/o changing the database table
+// -------------------------------------------------------- Achievement Start
 const achievementCatalog = {
   account_created: { name: 'Wellness Starter', description: 'Created your account.', icon: '🌱' },
   profile_visited: { name: 'Getting to Know You', description: 'Opened your profile page.', icon: '👤' },
@@ -365,6 +365,8 @@ app.post('/api/achievements/unlock', requireAuthenticatedUser, async (req, res) 
     res.status(500).json({ message: 'Unable to unlock achievement.' });
   }
 });
+
+// ------------------------------------------------------------- Achievement End
 
 app.get('/api/health', async (req, res) => {
   try {
