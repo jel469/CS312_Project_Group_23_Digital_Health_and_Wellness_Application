@@ -77,33 +77,28 @@
 <body>
 
   <div class="container">
-
-    <!-- TOP NAVIGATION BAR -->
     <header class="topbar">
       <div class="brand">Nutrition</div>
 
-      <nav class="nav">
-        <a href="dashboard.html">Dashboard</a>
-        <a href="workouts.html">Workouts</a>
-        <a href="nutrition.html">Nutrition</a>
-        <a href="profile.html">Profile</a>
-
-        <div class="user-badge">
-          <span id="user-greeting">Hello User!</span>
-          <!-- Replace with user's name & profile picture when backend auth is hooked up -->
+      <header class="topbar">
+        <nav class="nav">
+          <a href="/">Dashboard</a>
+          <a href="/workouts">Workouts</a>
+          <a href="/nutrition">Nutrition</a>
+          <a href="/community.html">Community</a>
+          <a href="/profile.html">Profile</a>
+          <button class="logout-btn" id="logout-btn" type="button">Log out</button>
+        </nav>
+           <div class="user-badge">
+          <span id="user-greeting"></span>
           <div class="avatar-circle" id="user-avatar" title="User Profile Picture">
             &#128100;
           </div>
         </div>
-
-        <!-- BACKEND NOTE: Connect to logout route-->
-        <button class="logout-btn" id="logout-btn" type="button">Log out</button>
-      </nav>
+      </header>
     </header>
 
-    <!-- MAIN CONTENT-->
     <main>
-
       <!--CALORIE GAIN / DEFICIT TRACKER-->
       <section class="hero">
 
@@ -129,13 +124,13 @@
           <div class="stat-grid">
             <div class="stat-box">
               <span class="stat-label">Calories Eaten</span>
-              <!-- BACKEND NOTE: add from GET /api/nutrition/today -->
+              <!-- add from GET /api/nutrition/today -->
               <span class="stat-value" id="stat-eaten">0 kcal</span>
             </div>
 
             <div class="stat-box">
               <span class="stat-label">Workout Calories Burned</span>
-              <!-- BACKEND NOTE: Pull burned calories from GET -->
+              <!-- Pull burned calories from GET -->
               <span class="stat-value" id="stat-burned">0 kcal</span>
             </div>
 
@@ -170,7 +165,7 @@
 
             <label for="workout-burn-input">
               Workout Calories Burned Today (kcal)
-              <!-- BACKEND NOTE: autofill this input from workouts backend data-->
+              <!-- Autofill this input from workouts backend data-->
               <input
                 type="number"
                 id="workout-burn-input"
@@ -234,7 +229,7 @@
 
           <div class="stat-box" style="text-align: center; margin: 16px 0;">
             <span class="stat-label">Water Logged Today</span>
-            <!-- BACKEND NOTE: Save/load cup count via POST/GET-->
+            <!-- Save/load cup count via POST/GET-->
             <span class="stat-value" id="water-count-display">0 / 8 cups</span>
             <div class="progress-track"><div class="progress-fill" id="bar-water"></div></div>
           </div>
@@ -257,7 +252,7 @@
             Check off core food groups hit today:
           </p>
 
-          <!-- BACKEND NOTE: Save daily checklist states to GET/POST-->
+          <!-- Save daily checklist states to GET/POST-->
           <div class="meal-form">
             <label style="flex-direction: row; align-items: center; cursor: pointer;">
               <input type="checkbox" id="group-veggies" />
@@ -280,89 +275,7 @@
             </label>
           </div>
         </div>
-
       </section>
-
-      <!-- BOTTOM ROW: meal logging-->
-      <section class="section-grid">
-
-        <!-- LEFT CARD: detailed meal logging -->
-        <div class="card">
-          <p class="eyebrow">Meal Entry</p>
-          <h2 class="form-title">Log Today's Meal</h2>
-
-          <!-- BACKEND NOTE: Submit meal data to POST-->
-          <form class="meal-form" id="detailed-meal-form">
-            <label for="meal-name">
-              Meal Name
-              <input
-                type="text"
-                id="meal-name"
-                name="mealName"
-                placeholder="e.g., Chicken Rice Bowl"
-                required
-              />
-            </label>
-
-            <div class="form-row">
-              <label for="meal-type">
-                Meal Type
-                <select id="meal-type" name="mealType">
-                  <option value="Breakfast">Breakfast</option>
-                  <option value="Lunch">Lunch</option>
-                  <option value="Dinner">Dinner</option>
-                  <option value="Snack">Snack</option>
-                </select>
-              </label>
-
-              <label for="meal-calories">
-                Calories (kcal)
-                <input
-                  type="number"
-                  id="meal-calories"
-                  name="calories"
-                  placeholder="450"
-                  min="0"
-                  required
-                />
-              </label>
-            </div>
-
-            <div class="form-row">
-              <label for="meal-protein">
-                Protein (g)
-                <input type="number" id="meal-protein" name="protein" placeholder="32" min="0" />
-              </label>
-
-              <label for="meal-carbs">
-                Carbs (g)
-                <input type="number" id="meal-carbs" name="carbs" placeholder="45" min="0" />
-              </label>
-            </div>
-
-            <label for="meal-fats">
-              Fats (g)
-              <input type="number" id="meal-fats" name="fats" placeholder="15" min="0" />
-            </label>
-
-            <button type="submit" class="primary-btn">Save Meal</button>
-            <p class="message" id="meal-form-message"></p>
-          </form>
-        </div>
-
-        <!-- RIGHT CARD: todays meal logs -->
-        <div class="card">
-          <p class="eyebrow">History</p>
-          <h2 class="form-title">Today's Meal Logs</h2>
-
-          <!-- BACKEND NOTE: Fetch user's logged meals from GET -->
-          <div id="meal-history-list">
-            <p style="color: var(--muted); line-height: 1.6;" id="empty-meals-message">
-              No meals logged yet today. Add calories above or log a detailed meal on the left!
-            </p>
-          </div>
-        </div>
-
       </section>
 
     </main>

@@ -55,28 +55,25 @@
     <header class="topbar">
       <div class="brand">Workouts</div>
 
-      <nav class="nav">
-        <a href="dashboard.html">Dashboard</a>
-        <a href="workouts.html">Workouts</a>
-        <a href="nutrition.html">Nutrition</a>
-        <a href="profile.html">Profile</a>
-        
-        <div class="user-badge">
-          <!-- BACKEND NOTE: replace with logged-in user's name from session/API -->
-          <span id="user-greeting">Hello User!</span>
+      <header class="topbar">
+        <nav class="nav">
+          <a href="/">Dashboard</a>
+          <a href="/workouts">Workouts</a>
+          <a href="/nutrition">Nutrition</a>
+          <a href="/community.html">Community</a>
+          <a href="/profile.html">Profile</a>
+          <button class="logout-btn" id="logout-btn" type="button">Log out</button>
+        </nav>
+          <div class="user-badge">
+          <span id="user-greeting"></span>
           <div class="avatar-circle" id="user-avatar" title="User Profile Picture">
             &#128100;
           </div>
         </div>
-
-        <!-- BACKEND NOTE: connect to logout function (e.g., POST /api/auth/logout) -->
-        <button class="logout-btn" id="logout-btn" type="button">Log out</button>
-      </nav>
+      </header>
     </header>
 
-    <!--MAIN CONTENT-->
     <main>
-
       <section class="hero">
         
         <!-- left card: active workout starter / timer -->
@@ -89,7 +86,7 @@
           <div class="timer-display" id="workout-timer">00:00:00</div>
 
           <div class="hero-actions">
-            <!--BACKEND NOTE: connect log a workout to backend -->
+            <!--connect log a workout to backend -->
             <button class="primary-btn" id="start-timer-btn" type="button" style="margin-top: 0;">Start Session</button>
             <button class="secondary-btn" id="reset-timer-btn" type="button">Reset</button>
           </div>
@@ -98,7 +95,7 @@
         <!-- Right card-->
         <div class="card">
           <h2 class="form-title">Workout Summary</h2>
-          <!-- BACKEND NOTE: generate stats based on logged workouts in backend-->
+          <!-- generate stats based on logged workouts in backend-->
           <div class="stat-grid">
             <div class="stat-box">
               <span class="stat-label">This Week</span>
@@ -126,7 +123,7 @@
         <p class="eyebrow">CHOOSE A ROUTINE</p>
         <h2 class="form-title">Start a Guided Workout</h2>
 
-        <!-- BACKEND NOTE: Eventually populate these cards from a table of workouts-->
+        <!-- Eventually populate these cards from a table of workouts-->
         <div class="workout-templates-grid">
           
           <!-- Routine placeholder 1: Cardio -->
@@ -190,7 +187,7 @@
         <div class="card">
           <h2 class="form-title">Log a Workout</h2>
           
-          <!-- BACKEND NOTE: Submit this form via POST to save to the user's database record -->
+          <!-- Submit this form via POST to save to the user's database record -->
           <form class="goal-form" id="workout-log-form">
             <label for="workout-name">
               Workout Name
@@ -246,7 +243,7 @@
           
           
           <div id="recent-workouts-list">
-            <!-- BACKEND NOTE: Populate this list from GET (and mirror it on profile.html's Personal Logs) -->
+            <!-- Populate this list from GET (and mirror it on profile.html's Personal Logs) -->
         </div>
 
       </section>

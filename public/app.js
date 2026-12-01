@@ -8,8 +8,7 @@ const prepareCommunityPost = (title, contents) => {
   window.location.href = '/community.html';
 };
 
-// Handles the Checks of if the user is signed in,
-// if not redirect to login page
+// Handles the Checks of if the user is signed in, if not redirect to login page
 const ensureLoggedIn = () => {
   const user = JSON.parse(localStorage.getItem(userStorageKey) || 'null');
   if (!user && window.location.pathname !== '/login') {
@@ -35,7 +34,6 @@ const logout = async (messageElement) => {
   }
 };
 
-// -------------------------------------------- Achievements
 const unlockAchievement = async (key) => {
   try {
     const result = await request('/api/achievements/unlock', {
@@ -93,7 +91,6 @@ const renderAchievements = (container, achievements, onShare) => {
   });
 };
 
-//-------------------------------------------------Achievement End
 
 const request = async (url, options = {}) => {
   const response = await fetch(url, {
@@ -260,7 +257,7 @@ const initHomePage = () => {
   });
 
 
-  //------------------------------------------Step Goals and Acheivements
+  // Step Goals and Acheivements
   stepsForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
     const message = document.getElementById('steps-message');
@@ -294,7 +291,6 @@ const initHomePage = () => {
 
 };
 
-//---------------------------------------- Step Goal End
 
 // Community feed behavior 
 const initCommunityPage = () => {
@@ -331,7 +327,6 @@ const initCommunityPage = () => {
     showMessage(feedMessage, isFollowing ? 'You unfollowed this user.' : 'You are now following this user.', 'success');
   };
 
-  //-------------------------------------------- Following Begin
   const createFollowButton = (targetUserId, isFollowing) => {
     const button = document.createElement('button');
     button.className = 'secondary-btn';
@@ -388,7 +383,6 @@ const initCommunityPage = () => {
     }
   };
 
-//------------------------------------------- Following End
 
   toggleButton.addEventListener('click', () => setComposerOpen(composer.hidden));
   document.getElementById('cancel-post').addEventListener('click', () => setComposerOpen(false));
@@ -655,6 +649,7 @@ const initProfilePage = () => {
     }
   };
 
+  // Handling water log and weight check-in 
   waterForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     waterButton.disabled = true;
@@ -712,6 +707,7 @@ const initProfilePage = () => {
     }
   });
 
+  // Loading profile stats and achievements
   loadProfileStats();
 
   const achievementContainer = document.getElementById('achievements-content');
@@ -844,7 +840,7 @@ const initProfilePage = () => {
   document.getElementById('logout-btn')?.addEventListener('click', () => logout(null));
 };
 
-// Initialize the appropriate page
+// Initialize the appropriate page - continue to add more
 document.addEventListener('DOMContentLoaded', () => {
   if (window.location.pathname === '/login' || window.location.pathname === '/login.html') {
     initLoginPage();

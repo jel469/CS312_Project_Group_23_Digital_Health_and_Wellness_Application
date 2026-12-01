@@ -296,11 +296,7 @@ const requireAuthenticatedUser = async (req, res, next) => {
   }
 };
 
-<<<<<<< HEAD
-// ------------------------------------------------------------------------ Achievement catalog mainbase. Badge metadata can be further expanded w/o changing the database table
-=======
-// -------------------------------------------------------- Achievement Start
->>>>>>> 9558c6c85552fadb17d7c6c3020d3ea1275208f2
+//  Achievement catalog mainbase. Badge metadata can be further expanded w/o changing the database table
 const achievementCatalog = {
   account_created: { name: 'Wellness Starter', description: 'Created your account.', icon: '🌱' },
   profile_visited: { name: 'Getting to Know You', description: 'Opened your profile page.', icon: '👤' },
@@ -326,6 +322,7 @@ const unlockAchievement = async (userId, achievementKey) => {
   return { ...achievementCatalog[achievementKey], key: achievementKey, earned_at: result.rows[0].earned_at };
 };
 
+// Achievement routes
 app.get('/api/achievements', requireAuthenticatedUser, async (req, res) => {
   try {
     const result = await pool.query(
@@ -346,7 +343,7 @@ app.get('/api/achievements', requireAuthenticatedUser, async (req, res) => {
 
     res.json({ achievements, earnedCount: earnedKeys.size });
   } catch (error) {
-    console.error('Unable to load achievements:', error.message);f
+    console.error('Unable to load achievements:', error.message);
     res.status(500).json({ message: 'Unable to load achievements.' });
   }
 });
@@ -370,12 +367,6 @@ app.post('/api/achievements/unlock', requireAuthenticatedUser, async (req, res) 
   }
 });
 
-<<<<<<< HEAD
-// -----------------------------------------------------Achievement End 
-=======
-// ------------------------------------------------------------- Achievement End
-
->>>>>>> 9558c6c85552fadb17d7c6c3020d3ea1275208f2
 app.get('/api/health', async (req, res) => {
   try {
     const result = await pool.query('SELECT NOW() AS current_time');
@@ -385,7 +376,7 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
-// Main app and login pages
+// Main app and login pages -- add more later
 app.get('/', (req, res) => {
   res.sendFile(path.join(projectRoot, 'public', 'index.html'));
 });
@@ -707,6 +698,7 @@ app.put('/api/posts/:postId', requireAuthenticatedUser, async (req, res) => {
   }
 });
 
+// Post deletion functionality
 app.delete('/api/posts/:postId', requireAuthenticatedUser, async (req, res) => {
   const postId = Number(req.params.postId);
   const userId = req.authenticatedUser.id;
@@ -786,6 +778,7 @@ app.post('/api/users', async (req, res) => {
   }
 });
 
+// User login route
 app.post('/api/login', async (req, res) => {
   const { email, password } = req.body;
 
