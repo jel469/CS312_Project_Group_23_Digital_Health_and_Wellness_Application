@@ -207,6 +207,18 @@ async function initializeDatabase() {
         consumed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
 
+      CREATE TABLE IF NOT EXISTS workout_logs (
+        id SERIAL PRIMARY KEY,
+        user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        workout_name VARCHAR(150) NOT NULL,
+        workout_type VARCHAR(50) NOT NULL,
+        duration_minutes INT NOT NULL,
+        intensity VARCHAR(30) NOT NULL,
+        calories_burned INT NOT NULL DEFAULT 0,
+        notes TEXT,
+        performed_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      );
+
       CREATE TABLE IF NOT EXISTS workout_plans (
         id SERIAL PRIMARY KEY,
         goal_type VARCHAR(100) NOT NULL,
@@ -864,6 +876,43 @@ app.get('/api/meals/:userId', async (req, res) => {
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ message: 'Unable to load meals.', error: error.message });
+  }
+});
+
+// Workout logs routes: create and list workouts
+app.post('/api/workouts', requireAuthenticatedUser, async (req, res) => {
+  const { workout_name, workout_type, duration_minutes, intensity, calories_burned, notes } = req.body;
+
+  if (!workout_name || !workout_type || !duration_minutes) {
+    return res.status(400).json({ message: 'Workout name, type, and duration are required.' });
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO workout_logs
+       (user_id, workout_name, workout_type, duration_minutes, intensity, calories_burned, notes)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING *`,
+      [req.authenticatedUser.id, workout_name, workout_type, duration_minutes, intensity || 'Moderate', calories_burned || 0, notes || '']
+    );
+    res.status(201).json({ message: 'Workout saved successfully.', workout: result.rows[0] });
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to save workout.', error: error.message });
+  }
+});
+
+app.get('/api/workouts/me', requireAuthenticatedUser, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT * FROM workout_logs
+       WHERE user_id = $1
+       ORDER BY performed_at DESC
+       LIMIT 100`,
+      [req.authenticatedUser.id]
+    );
+    res.json(result.rows);
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to load workouts.', error: error.message });
   }
 });
 

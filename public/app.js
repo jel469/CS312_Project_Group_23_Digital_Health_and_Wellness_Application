@@ -292,7 +292,146 @@ const initHomePage = () => {
 };
 
 
-// Community feed behavior 
+// Workouts page
+const initWorkoutsPage = () => {
+  const user = ensureLoggedIn();
+  if (!user) return;
+
+  const greeting = document.getElementById('user-greeting');
+  if (greeting) greeting.textContent = `Hello ${user.name}!`;
+
+  const form = document.getElementById('workout-log-form');
+  const message = document.getElementById('workout-form-message');
+  const recentList = document.getElementById('recent-workouts-list');
+  document.getElementById('logout-btn')?.addEventListener('click', () => logout(message));
+
+  const loadWorkouts = async () => {
+    try {
+      const workouts = await request('/api/workouts/me');
+      recentList.replaceChildren();
+
+      if (workouts.length === 0) {
+        const empty = document.createElement('p');
+        empty.textContent = 'No workouts logged yet.';
+        recentList.append(empty);
+        return;
+      }
+
+      workouts.forEach((workout) => {
+        const item = document.createElement('div');
+        item.className = 'summary-card';
+        item.innerHTML = `<strong>${workout.workout_name}</strong><span>${workout.duration_minutes} min · ${workout.calories_burned} kcal</span>`;
+        recentList.append(item);
+      });
+
+      const minutes = workouts.reduce((total, workout) => total + Number(workout.duration_minutes || 0), 0);
+      const calories = workouts.reduce((total, workout) => total + Number(workout.calories_burned || 0), 0);
+      document.getElementById('stat-active-mins').textContent = `${minutes}m`;
+      document.getElementById('stat-calories-burned').textContent = calories;
+      document.getElementById('stat-weekly-workouts').textContent = workouts.length;
+    } catch (error) {
+      showMessage(message, error.message, 'error');
+    }
+  };
+
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+
+    try {
+      await request('/api/workouts', {
+        method: 'POST',
+        body: JSON.stringify({
+          workout_name: document.getElementById('workout-name').value,
+          workout_type: document.getElementById('workout-type').value,
+          duration_minutes: Number(document.getElementById('workout-duration').value),
+          intensity: document.getElementById('workout-intensity').value,
+          calories_burned: Number(document.getElementById('workout-calories').value) || 0,
+          notes: document.getElementById('workout-notes').value,
+        }),
+      });
+      form.reset();
+      showMessage(message, 'Workout saved successfully.', 'success');
+      await loadWorkouts();
+    } catch (error) {
+      showMessage(message, error.message, 'error');
+    }
+  });
+
+  loadWorkouts();
+};
+
+// Nutrition page
+const initNutritionPage = () => {
+  const user = ensureLoggedIn();
+  if (!user) return;
+
+  const greeting = document.getElementById('user-greeting');
+  if (greeting) greeting.textContent = `Hello ${user.name}!`;
+
+  const quickForm = document.getElementById('quick-calorie-form');
+  const message = document.getElementById('calorie-update-message');
+  document.getElementById('logout-btn')?.addEventListener('click', () => logout(message));
+
+  const loadNutrition = async () => {
+    try {
+      const meals = await request(`/api/meals/${user.id}`);
+      const eaten = meals.reduce((total, meal) => total + Number(meal.calories || 0), 0);
+      const protein = meals.reduce((total, meal) => total + Number(meal.protein_g || 0), 0);
+      const carbs = meals.reduce((total, meal) => total + Number(meal.carbs_g || 0), 0);
+      const fats = meals.reduce((total, meal) => total + Number(meal.fats_g || 0), 0);
+
+      document.getElementById('stat-eaten').textContent = `${eaten} kcal`;
+      document.getElementById('net-calorie-display').textContent = `${eaten} kcal`;
+      document.getElementById('macro-protein-text').textContent = `${protein}g / 150g`;
+      document.getElementById('macro-carbs-text').textContent = `${carbs}g / 225g`;
+      document.getElementById('macro-fats-text').textContent = `${fats}g / 65g`;
+
+      document.getElementById('bar-protein').style.width = `${Math.min(100, protein / 150 * 100)}%`;
+      document.getElementById('bar-carbs').style.width = `${Math.min(100, carbs / 225 * 100)}%`;
+      document.getElementById('bar-fats').style.width = `${Math.min(100, fats / 65 * 100)}%`;
+    } catch (error) {
+      showMessage(message, error.message, 'error');
+    }
+  };
+
+  quickForm?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const eatenCalories = Number(document.getElementById('quick-eaten-input').value) || 0;
+    const burnedCalories = Number(document.getElementById('workout-burn-input').value) || 0;
+    const baseTarget = Number(document.getElementById('base-goal-input').value) || 2000;
+
+    try {
+      if (eatenCalories > 0) {
+        await request('/api/meals', {
+          method: 'POST',
+          body: JSON.stringify({
+            user_id: user.id,
+            meal_name: 'Quick calorie entry',
+            meal_type: 'Snack',
+            calories: eatenCalories,
+          }),
+        });
+      }
+
+      await loadNutrition();
+      document.getElementById('stat-burned').textContent = `${burnedCalories} kcal`;
+      document.getElementById('stat-base-goal').textContent = `${baseTarget} kcal`;
+      document.getElementById('stat-total-expenditure').textContent = `${baseTarget + burnedCalories} kcal`;
+      const currentEaten = await request(`/api/meals/${user.id}`);
+      const totalEaten = currentEaten.reduce((total, meal) => total + Number(meal.calories || 0), 0);
+      const net = totalEaten - baseTarget - burnedCalories;
+      document.getElementById('net-calorie-display').textContent = `${net} kcal`;
+      document.getElementById('deficit-status-label').textContent = net <= 0 ? 'Calorie deficit' : 'Calorie surplus';
+      showMessage(message, 'Calorie update saved.', 'success');
+    } catch (error) {
+      showMessage(message, error.message, 'error');
+    }
+  });
+
+  loadNutrition();
+};
+
+// Community feed behavior
 const initCommunityPage = () => {
   const user = ensureLoggedIn();
   if (!user) return;
@@ -707,8 +846,9 @@ const initProfilePage = () => {
     }
   });
 
-  // Loading profile stats and achievements
+  // Loading profile stats and recent records
   loadProfileStats();
+  loadProfileLists();
 
   const achievementContainer = document.getElementById('achievements-content');
   const streakContainer = document.getElementById('achievement-streaks');
@@ -838,6 +978,44 @@ const initProfilePage = () => {
     .then(refreshProfileAchievements);
 
   document.getElementById('logout-btn')?.addEventListener('click', () => logout(null));
+
+  // Load profile-specific data: goals and meal logs
+  const loadProfileLists = async () => {
+    const goalsContainer = document.getElementById('fitness-goals-content');
+    const logsContainer = document.getElementById('personal-logs-content');
+
+    try {
+      const goals = await request(`/api/goals/${user.id}`);
+      goalsContainer.replaceChildren();
+
+      if (goals.length === 0) {
+        goalsContainer.textContent = 'No fitness goals saved yet.';
+      } else {
+        goals.slice(0, 5).forEach((goal) => {
+          const item = document.createElement('p');
+          item.textContent = goal.title;
+          goalsContainer.append(item);
+        });
+      }
+
+      const meals = await request(`/api/meals/${user.id}`);
+      logsContainer.replaceChildren();
+
+      if (meals.length === 0) {
+        logsContainer.textContent = 'No meal logs yet.';
+      } else {
+        meals.slice(0, 5).forEach((meal) => {
+          const item = document.createElement('p');
+          item.textContent = `${meal.meal_name} · ${meal.calories} kcal`;
+          logsContainer.append(item);
+        });
+      }
+    } catch (error) {
+      showMessage(statsMessage, error.message, 'error');
+    }
+  };
+
+  loadProfileLists();
 };
 
 // Initialize the appropriate page - continue to add more
@@ -854,6 +1032,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (window.location.pathname === '/profile' || window.location.pathname === '/profile.html') {
     initProfilePage();
+    return;
+  }
+
+  if (window.location.pathname === '/workouts' || window.location.pathname === '/workouts.html') {
+    initWorkoutsPage();
+    return;
+  }
+
+  if (window.location.pathname === '/nutrition' || window.location.pathname === '/nutrition.html') {
+    initNutritionPage();
     return;
   }
 
