@@ -916,6 +916,33 @@ app.get('/api/workouts/me', requireAuthenticatedUser, async (req, res) => {
   }
 });
 
+// Workout playlist routes
+app.post('/api/workout-playlists', requireAuthenticatedUser, async (req, res) => {
+  const { title, playlist_url } = req.body;
+
+  if (!title || !playlist_url) {
+    return res.status(400).json({
+      message: 'Title and playlist URL are required.',
+    });
+  }
+
+  try {
+    const result = await pool.query(
+      `INSERT INTO workout_playlists (user_id, title, playlist_url)
+       VALUES ($1, $2, $3)
+       RETURNING *`,
+      [req.authenticatedUser.id, title, playlist_url]
+    );
+
+    res.status(201).json({
+      message: 'Playlist saved.',
+      playlist: result.rows[0],
+    });
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to save playlist.' });
+  }
+});
+
 // Start the server and initialize the database
 initializeDatabase().then(() => {
   app.listen(PORT, () => {

@@ -1047,3 +1047,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   initHomePage();
 });
+
+await fetch('/api/workout-playlists', {
+  method: 'POST',
+  headers: {
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    title: 'Full-Body Workout',
+    playlist_url: 'https://www.youtube.com/playlist?list=YOUR_PLAYLIST_ID',
+  }),
+});
