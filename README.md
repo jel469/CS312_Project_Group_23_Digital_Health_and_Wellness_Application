@@ -11,26 +11,15 @@ Sign-in and meal-logging streaks count consecutive PostgreSQL calendar dates wit
 at least one sign-in or meal logged. Step-goal streaks count consecutive dates
 when the user's logged steps meet their latest daily-step target. Three-day and
 seven-day streaks award achievements. To track steps, set a daily step target
-from the dashboard, then use **Log today’s steps**. Current streaks and earned
+from the dashboard, then use Log today’s steps. Current streaks and earned
 achievements appear on the profile.
 
 The profile also shows lifetime totals for steps and meals, water logged in
 liters, and weight change in pounds. Log water entries in liters and weight
 check-ins in pounds from the profile. Weight change compares the first
 check-in with the latest; it is shown after at least two check-ins. Losing 10
-lb, then 25 lb and each additional 25 lb unlocks a weight-loss badge. After
-meeting a daily step target or unlocking a weight-loss badge, users can open a
+lb, then 25 lb and each additional 25 lb unlocks a weight-loss badge. Users can open a
 pre-filled community post and edit it before sharing.
-
-## Quick start
-
-1. Install dependencies:
-   npm install
-2. Create a PostgreSQL database called `digital_health_app` and set the connection string in `.env`.
-3. Start the app:
-   npm start
-4. Open http://localhost:3000/login
-5. Open the Community link on the dashboard to create and view posts.
 
 Post text is stored in PostgreSQL. Photos and videos attached to community posts
 are stored under `storage/private-photos/<user-id>/posts`; they are not public
@@ -51,6 +40,16 @@ community members and follow or unfollow them. Follows are one-way; a user must
 follow you back separately to create a mutual connection. Recommendations rank
 posts from users with a matching fitness goal or fitness level recorded in their
 profile or latest saved goal, newest first.
+
+## Quick start
+
+1. Install dependencies:
+   npm install
+2. Create a PostgreSQL database called `digital_health_app` and set the connection string in `.env`.
+3. Start the app:
+   npm start
+4. Open http://localhost:3000/login
+5. Open the Community link on the dashboard to create and view posts.
 
 ## Database setup
 
