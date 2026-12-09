@@ -229,6 +229,15 @@ async function initializeDatabase() {
         rest_days VARCHAR(255),
         notes TEXT
       );
+
+      CREATE TABLE IF NOT EXISTS workout_playlists (
+        id SERIAL PRIMARY KEY,
+        user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        title VARCHAR(150) NOT NULL,
+        playlist_url TEXT NOT NULL,
+        created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE (user_id, playlist_url)
+      );
     `);
 
     const planCheck = await pool.query('SELECT COUNT(*) AS total FROM workout_plans;');
