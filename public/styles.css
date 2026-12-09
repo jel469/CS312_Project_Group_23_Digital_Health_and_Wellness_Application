@@ -542,117 +542,132 @@ select {
 .post-actions,
 .user-post-controls {
   display: flex;
-  gap: 10px;
-  margin-top: 18px;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
 }
 
-.delete-post-btn,
-.danger-action-btn {
+.ghost-action-btn,
+.danger-action-btn,
+.save-post-btn,
+.cancel-post-btn {
+  min-height: 40px;
+  border-radius: 10px;
+  padding: 9px 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+.ghost-action-btn {
+  border: 1px solid #cab9f4;
+  background: #f8f5ff;
+  color: var(--primary-dark);
+}
+
+.ghost-action-btn:hover {
+  border-color: var(--primary);
+  background: #efe8ff;
+  transform: translateY(-1px);
+}
+
+.danger-action-btn,
+.delete-post-btn {
+  border: 1px solid #efb4b4;
+  background: #fff7f7;
   color: #b42318;
+}
+
+.danger-action-btn:hover,
+.delete-post-btn:hover {
+  border-color: #d66b6b;
+  background: #ffecec;
+  transform: translateY(-1px);
 }
 
 .edit-post-form,
 .edit-post-box {
-  margin-top: 18px;
-}
-
-.community-post img,
-.community-post video {
-  display: block;
-  width: min(100%, 680px);
-  max-height: 520px;
-  margin-top: 14px;
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid #d9cdf7;
   border-radius: 14px;
-  object-fit: contain;
-  background: #f5f1ff;
+  background: linear-gradient(135deg, #fbfaff, #f6f1ff);
 }
 
-.empty-feed {
-  color: var(--muted);
-}
-
-.achievements-section {
-  margin-top: 28px;
-}
-
-.achievements-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 14px;
-}
-
-.achievement-streaks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 12px;
-  margin-bottom: 20px;
-}
-
-.streak-card {
+.edit-post-box label,
+.edit-post-form label {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: #faf8ff;
-}
-
-.streak-card span {
   color: var(--muted);
+  font-weight: 700;
 }
 
-.achievement-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 92px;
-  padding: 16px;
+.edit-post-box input,
+.edit-post-box textarea,
+.edit-post-form input,
+.edit-post-form textarea {
+  width: 100%;
   border: 1px solid var(--border);
-  border-radius: 14px;
-  background: #faf8ff;
-}
-
-.achievement-card > div {
-  flex: 1;
-}
-
-.achievement-share-btn {
-  flex: 0 0 auto;
-  margin-left: auto;
-  padding: 9px 12px;
-}
-
-.achievement-card.earned {
-  border-color: #b59cff;
-  background: linear-gradient(135deg, #f7f2ff, #fff);
-}
-
-.achievement-card.locked {
-  filter: grayscale(1);
-  opacity: 0.58;
-}
-
-.achievement-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 44px;
-  height: 44px;
-  border-radius: 50%;
+  border-radius: 10px;
+  padding: 11px 12px;
   background: white;
-  font-size: 1.45rem;
-  box-shadow: 0 6px 18px rgba(89, 62, 159, 0.12);
+  color: var(--text);
+  font: inherit;
 }
 
-.achievement-card p {
-  margin: 4px 0 0;
-  color: var(--muted);
-  font-size: 0.9rem;
-  line-height: 1.35;
+.edit-post-box textarea,
+.edit-post-form textarea {
+  min-height: 120px;
+  resize: vertical;
 }
 
-.summary-card strong {
-  font-size: 1.05rem;
+.edit-post-box input:focus,
+.edit-post-box textarea:focus,
+.edit-post-form input:focus,
+.edit-post-form textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(109, 78, 207, 0.12);
+}
+
+.edit-post-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.save-post-btn {
+  border: none;
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  color: white;
+}
+
+.save-post-btn:hover {
+  transform: translateY(-1px);
+}
+
+.cancel-post-btn {
+  border: 1px solid var(--border);
+  background: white;
+  color: var(--text);
+}
+
+.cancel-post-btn:hover {
+  border-color: #bca9ec;
+  background: #faf8ff;
+}
+
+.ghost-action-btn:disabled,
+.danger-action-btn:disabled,
+.save-post-btn:disabled,
+.cancel-post-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+  transform: none;
 }
 
 @media (max-width: 800px) {
@@ -678,5 +693,23 @@ select {
   .community-heading {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+@media (max-width: 600px) {
+  .user-post-controls {
+    justify-content: stretch;
+  }
+
+  .user-post-controls button {
+    flex: 1;
+  }
+
+  .edit-post-footer {
+    flex-direction: column-reverse;
+  }
+
+  .edit-post-footer button {
+    width: 100%;
   }
 }

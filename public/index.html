@@ -9,7 +9,7 @@
   <body>
     <div class="container">
       <header class="topbar">
-        <div class="brand">WellnessFlow</div>
+        <div class="brand">Digital Health & Wellness</div>
         <nav class="nav">
           <a href="/">Dashboard</a>
           <a href="/workouts">Workouts</a>
@@ -23,8 +23,8 @@
       <main>
         <section class="hero">
           <div class="card">
-            <p class="eyebrow">Your wellness dashboard</p>
-            <h1> Welcome to your wellness journey</h1>
+            <p class="eyebrow">Dashboard</p>
+            <h1>Welcome!</h1>
             <p>
               Track your progress and achieve your health goals
             </p>
@@ -35,23 +35,23 @@
           </div>
 
           <div class="card">
-            <h2>Today at a glance</h2>
+            <h2>Today's Stats</h2>
             <div class="stat-grid">
               <div class="stat-box">
                 <span class="stat-label">Steps</span>
-                <span class="stat-value">0</span>
+                <span class="stat-value" id="today-steps">0</span>
               </div>
               <div class="stat-box">
                 <span class="stat-label">Sleep</span>
-                <span class="stat-value">0h</span>
+                <span class="stat-value" id="today-sleep">0h</span>
               </div>
               <div class="stat-box">
                 <span class="stat-label">Protein</span>
-                <span class="stat-value">0g</span>
+                <span class="stat-value" id="today-protein">0g</span>
               </div>
               <div class="stat-box">
                 <span class="stat-label">Badges</span>
-                <span class="stat-value">0</span>
+                <span class="stat-value" id="today-badges">0</span>
               </div>
             </div>
           </div>
@@ -156,24 +156,6 @@
             <p id="meal-message" class="message" aria-live="polite"></p>
           </div>
         </section>
-
-        <section class="card" style="margin-top: 28px;">
-          <h2>Recent wellness summary</h2>
-          <div class="summary-card">
-            <strong>Workout streak</strong>
-            <span>12 days</span>
-          </div>
-          <div class="summary-card">
-            <strong>Hydration target</strong>
-            <span>2.5L / 3.0L</span>
-          </div>
-          <div class="summary-card">
-            <strong>Recommended protein</strong>
-            <span>120g today</span>
-          </div>
-        </section>
-      </main>
-    </div>
 
     <script src="/app.js"></script>
   </body>

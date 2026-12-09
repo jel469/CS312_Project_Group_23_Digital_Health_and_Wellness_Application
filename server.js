@@ -238,6 +238,29 @@ async function initializeDatabase() {
         created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
         UNIQUE (user_id, playlist_url)
       );
+
+      CREATE TABLE IF NOT EXISTS water_logs (
+        id SERIAL PRIMARY KEY,
+        user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        amount_ml INT NOT NULL CHECK (amount_ml > 0),
+        logged_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+      );
+
+      CREATE TABLE IF NOT EXISTS step_logs (
+        id SERIAL PRIMARY KEY,
+        user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        steps INT NOT NULL DEFAULT 0,
+        logged_on DATE NOT NULL DEFAULT CURRENT_DATE,
+        UNIQUE (user_id, logged_on)
+      );
+
+      CREATE TABLE IF NOT EXISTS sleep_logs (
+        id SERIAL PRIMARY KEY,
+        user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        hours_sleep NUMERIC(4,2) NOT NULL,
+        logged_on DATE NOT NULL DEFAULT CURRENT_DATE,
+        UNIQUE (user_id, logged_on)
+      );
     `);
 
     const planCheck = await pool.query('SELECT COUNT(*) AS total FROM workout_plans;');
@@ -949,6 +972,130 @@ app.post('/api/workout-playlists', requireAuthenticatedUser, async (req, res) =>
     });
   } catch (error) {
     res.status(500).json({ message: 'Unable to save playlist.' });
+  }
+});
+
+// Hydration tracking routes
+app.post('/api/water', requireAuthenticatedUser, async (req, res) => {
+  try {
+    await pool.query(
+      'INSERT INTO water_logs (user_id, amount_ml) VALUES ($1, 250)',
+      [req.authenticatedUser.id]
+    );
+
+    const result = await pool.query(
+      `SELECT COALESCE(SUM(amount_ml), 0)::int AS amount_ml
+       FROM water_logs
+       WHERE user_id = $1 AND logged_at::date = CURRENT_DATE`,
+      [req.authenticatedUser.id]
+    );
+
+    res.status(201).json({ amount_ml: result.rows[0].amount_ml });
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to log water.' });
+  }
+});
+
+app.get('/api/water/today', requireAuthenticatedUser, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT COALESCE(SUM(amount_ml), 0)::int AS amount_ml
+       FROM water_logs
+       WHERE user_id = $1 AND logged_at::date = CURRENT_DATE`,
+      [req.authenticatedUser.id]
+    );
+    res.json({ amount_ml: result.rows[0].amount_ml });
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to load water logs.' });
+  }
+});
+
+app.delete('/api/water/today', requireAuthenticatedUser, async (req, res) => {
+  try {
+    await pool.query(
+      `DELETE FROM water_logs
+       WHERE user_id = $1 AND logged_at::date = CURRENT_DATE`,
+      [req.authenticatedUser.id]
+    );
+    res.json({ amount_ml: 0 });
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to reset water logs.' });
+  }
+});
+
+// Today's dashboard stats
+app.get('/api/dashboard/today', requireAuthenticatedUser, async (req, res) => {
+  try {
+    const [steps, sleep, protein, badges] = await Promise.all([
+      pool.query(
+        'SELECT COALESCE(MAX(steps), 0)::int AS steps FROM step_logs WHERE user_id = $1 AND logged_on = CURRENT_DATE',
+        [req.authenticatedUser.id]
+      ),
+      pool.query(
+        'SELECT COALESCE(MAX(hours_sleep), 0)::numeric AS hours_sleep FROM sleep_logs WHERE user_id = $1 AND logged_on = CURRENT_DATE',
+        [req.authenticatedUser.id]
+      ),
+      pool.query(
+        `SELECT COALESCE(SUM(protein_g), 0)::int AS protein_g
+         FROM meals
+         WHERE user_id = $1 AND consumed_at::date = CURRENT_DATE`,
+        [req.authenticatedUser.id]
+      ),
+      pool.query(
+        'SELECT COUNT(*)::int AS badges FROM achievements WHERE user_id = $1',
+        [req.authenticatedUser.id]
+      ),
+    ]);
+
+    res.json({
+      steps: steps.rows[0].steps,
+      sleep_hours: Number(sleep.rows[0].hours_sleep),
+      protein_g: protein.rows[0].protein_g,
+      badges: badges.rows[0].badges,
+    });
+  } catch (error) {
+    console.error('Unable to load dashboard stats:', error.message);
+    res.status(500).json({ message: 'Unable to load today’s stats.' });
+  }
+});
+
+// Step tracking
+app.post('/api/steps', requireAuthenticatedUser, async (req, res) => {
+  const steps = Number(req.body.steps);
+  if (!Number.isInteger(steps) || steps < 0 || steps > 200000) {
+    return res.status(400).json({ message: 'Enter a valid step count.' });
+  }
+
+  try {
+    await pool.query(
+      `INSERT INTO step_logs (user_id, steps, logged_on)
+       VALUES ($1, $2, CURRENT_DATE)
+       ON CONFLICT (user_id, logged_on) DO UPDATE SET steps = EXCLUDED.steps`,
+      [req.authenticatedUser.id, steps]
+    );
+    res.json({ message: 'Steps saved.', steps });
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to save steps.' });
+  }
+});
+
+// Sleep tracking
+app.post('/api/sleep', requireAuthenticatedUser, async (req, res) => {
+  const hoursSleep = Number(req.body.hours_sleep);
+  if (!Number.isFinite(hoursSleep) || hoursSleep < 0 || hoursSleep > 24) {
+    return res.status(400).json({ message: 'Enter a valid sleep duration.' });
+  }
+
+  try {
+    await pool.query(
+      `INSERT INTO sleep_logs (user_id, hours_sleep, logged_on)
+       VALUES ($1, $2, CURRENT_DATE)
+       ON CONFLICT (user_id, logged_on) DO UPDATE SET hours_sleep = EXCLUDED.hours_sleep`,
+      [req.authenticatedUser.id, hoursSleep]
+    );
+    res.json({ message: 'Sleep saved.', hours_sleep: hoursSleep });
+  } catch (error) {
+    res.status(500).json({ message: 'Unable to save sleep.' });
   }
 });
 

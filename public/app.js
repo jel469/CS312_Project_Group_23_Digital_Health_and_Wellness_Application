@@ -251,6 +251,7 @@ const initHomePage = () => {
 
       showMessage(message, 'Meal logged successfully.', 'success');
       mealForm.reset();
+      await loadTodayStats();
     } catch (error) {
       showMessage(message, error.message, 'error');
     }
@@ -284,11 +285,25 @@ const initHomePage = () => {
         : ` Your target is ${result.target_steps.toLocaleString()} steps.`;
       const earnedMessage = earned.length > 0 ? ` Achievement unlocked: ${earned.join(', ')}!` : '';
       showMessage(message, `${result.message}${streakMessage}${earnedMessage}`, 'success');
+      await loadTodayStats();
     } catch (error) {
       showMessage(message, error.message, 'error');
     }
   });
 
+  const loadTodayStats = async () => {
+    try {
+      const stats = await request('/api/dashboard/today');
+      document.getElementById('today-steps').textContent = Number(stats.steps).toLocaleString();
+      document.getElementById('today-sleep').textContent = `${Number(stats.sleep_hours).toLocaleString(undefined, { maximumFractionDigits: 1 })}h`;
+      document.getElementById('today-protein').textContent = `${Number(stats.protein_g).toLocaleString()}g`;
+      document.getElementById('today-badges').textContent = Number(stats.badges).toLocaleString();
+    } catch (error) {
+      console.warn(error.message);
+    }
+  };
+
+  loadTodayStats();
 };
 
 
@@ -370,7 +385,26 @@ const initNutritionPage = () => {
 
   const quickForm = document.getElementById('quick-calorie-form');
   const message = document.getElementById('calorie-update-message');
+  const addWaterButton = document.getElementById('add-water-btn');
+  const resetWaterButton = document.getElementById('reset-water-btn');
+  const waterCountDisplay = document.getElementById('water-count-display');
+  const waterProgress = document.getElementById('bar-water');
   document.getElementById('logout-btn')?.addEventListener('click', () => logout(message));
+
+  const updateWaterDisplay = (amountMl) => {
+    const cups = Math.floor(amountMl / 250);
+    if (waterCountDisplay) waterCountDisplay.textContent = `${cups} / 8 cups`;
+    if (waterProgress) waterProgress.style.width = `${Math.min(100, cups / 8 * 100)}%`;
+  };
+
+  const loadWater = async () => {
+    try {
+      const water = await request('/api/water/today');
+      updateWaterDisplay(water.amount_ml);
+    } catch (error) {
+      showMessage(message, error.message, 'error');
+    }
+  };
 
   const loadNutrition = async () => {
     try {
@@ -393,6 +427,32 @@ const initNutritionPage = () => {
       showMessage(message, error.message, 'error');
     }
   };
+
+  addWaterButton?.addEventListener('click', async () => {
+    addWaterButton.disabled = true;
+    try {
+      const water = await request('/api/water', { method: 'POST' });
+      updateWaterDisplay(water.amount_ml);
+      showMessage(message, '1 cup of water added.', 'success');
+    } catch (error) {
+      showMessage(message, error.message, 'error');
+    } finally {
+      addWaterButton.disabled = false;
+    }
+  });
+
+  resetWaterButton?.addEventListener('click', async () => {
+    resetWaterButton.disabled = true;
+    try {
+      await request('/api/water/today', { method: 'DELETE' });
+      updateWaterDisplay(0);
+      showMessage(message, 'Water reset.', 'success');
+    } catch (error) {
+      showMessage(message, error.message, 'error');
+    } finally {
+      resetWaterButton.disabled = false;
+    }
+  });
 
   quickForm?.addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -429,6 +489,7 @@ const initNutritionPage = () => {
   });
 
   loadNutrition();
+  loadWater();
 };
 
 // Community feed behavior
@@ -652,17 +713,22 @@ const initCommunityPage = () => {
 
           editButton.addEventListener('click', () => {
             editForm.hidden = !editForm.hidden;
-            editButton.setAttribute('aria-expanded', String(!editForm.hidden));
+            const isOpen = !editForm.hidden;
+            editButton.setAttribute('aria-expanded', String(isOpen));
+            editButton.textContent = isOpen ? 'Close editor' : 'Edit';
+            if (isOpen) titleInput.focus();
           });
           cancelButton.addEventListener('click', () => {
             titleInput.value = post.title;
             contentsInput.value = post.contents;
             editForm.hidden = true;
+            editButton.textContent = 'Edit';
             editButton.setAttribute('aria-expanded', 'false');
           });
           editForm.addEventListener('submit', async (event) => {
             event.preventDefault();
             saveButton.disabled = true;
+            saveButton.textContent = 'Saving...';
             try {
               await request(`/api/posts/${post.id}`, {
                 method: 'PUT',
@@ -676,11 +742,13 @@ const initCommunityPage = () => {
             } catch (error) {
               showMessage(feedMessage, error.message, 'error');
               saveButton.disabled = false;
+              saveButton.textContent = 'Save changes';
             }
           });
           deleteButton.addEventListener('click', async () => {
             if (!window.confirm('Delete this post? This cannot be undone.')) return;
             deleteButton.disabled = true;
+            deleteButton.textContent = 'Deleting...';
             try {
               await request(`/api/posts/${post.id}`, {
                 method: 'DELETE',
@@ -690,6 +758,7 @@ const initCommunityPage = () => {
             } catch (error) {
               showMessage(feedMessage, error.message, 'error');
               deleteButton.disabled = false;
+              deleteButton.textContent = 'Delete';
             }
           });
         }
