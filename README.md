@@ -1,4 +1,4 @@
-# CS312 Project Group_23 Digital Health and Wellness Application 
+# CS312 Project Group 23 Digital Health and Wellness Application 
 
 This project is for a digital health and wellness web application that currently has:
 
